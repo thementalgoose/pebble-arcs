@@ -156,7 +156,8 @@ var TOGGLES = [
   ['OutlinedArcs', 'Outlined arc borders'],
   ['ShowIndicatorText', 'Show indicator text'],
   ['AnimateIndicators', 'Animate indicators'],
-  ['STANDALONE_BATTERY_INDICATOR', 'Standalone battery indicator'],
+  ['STANDALONE_BATTERY_INDICATOR', 'Battery Line'],
+  ['DOT_BATTERY_INDICATOR', 'Battery dots'],
   ['WeatherUseCelsius', 'Use Celsius']
 ];
 var QUADS = [
@@ -209,10 +210,12 @@ function build(settings, pluginStatus) {
     '<div class="card"><h2>Theme</h2>' + toggleRow('DarkTheme') + '</div>' +
     '<div class="card"><h2>Indicators</h2>' +
       toggleRow('OutlinedArcs') + toggleRow('AnimateIndicators') + toggleRow('ShowIndicatorText') +
-      toggleRow('STANDALONE_BATTERY_INDICATOR') +
       '<div class="row"><label for="IndicatorWidth">Indicator Width</label>' +
       '<input type="range" id="IndicatorWidth" min="1" max="20" step="1">' +
       '<span class="val" id="IndicatorWidthVal"></span></div>' + quadHtml + '</div>' +
+    '<div class="card"><h2>Battery</h2>' +
+      toggleRow('STANDALONE_BATTERY_INDICATOR') +
+      toggleRow('DOT_BATTERY_INDICATOR') + '</div>' +
     '<div class="card"><h2>Statuses</h2>' +
       '<div class="hint">Show status indicators on the watchface edges</div>' +
       toggleRow('QuietTimeIndicator') + toggleRow('DisconnectIndicator') + '</div>' +

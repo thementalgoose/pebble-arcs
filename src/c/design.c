@@ -1,15 +1,37 @@
 #include <pebble.h>
+#include <message_keys.auto.h>
 #include "design.h"
 #include "indicators.h"
 #include "constants.h"
 
 static Layer *s_design_layer;
-static bool   s_connected = true;
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+#define CUTOFF_TO_PCT(c) ((int)((c) * 100 + 0.5))
+
+static bool dot_battery_indicator_enabled(void) {
+  return persist_exists(MESSAGE_KEY_DOT_BATTERY_INDICATOR)
+    ? persist_read_bool(MESSAGE_KEY_DOT_BATTERY_INDICATOR)
+    : DEFAULT_DOT_BATTERY_INDICATOR;
+}
+
+static int battery_dot_count(uint8_t charge_percent) {
+  if (charge_percent >= CUTOFF_TO_PCT(DOT_INDICATOR_5_CUTOFF)) return 5;
+  if (charge_percent >= CUTOFF_TO_PCT(DOT_INDICATOR_4_CUTOFF)) return 4;
+  if (charge_percent >= CUTOFF_TO_PCT(DOT_INDICATOR_3_CUTOFF)) return 3;
+  if (charge_percent >= CUTOFF_TO_PCT(DOT_INDICATOR_2_CUTOFF)) return 2;
+  if (charge_percent >= CUTOFF_TO_PCT(DOT_INDICATOR_1_CUTOFF)) return 1;
+  return 0;
+}
 
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
 
+#if DRAW_DOTS_ON_RADIUS
 static void draw_dot(GContext *ctx, GPoint center, int16_t rx, int16_t ry, int angle_deg) {
   int32_t angle = DEG_TO_TRIGANGLE(angle_deg);
   GPoint p = {
@@ -18,13 +40,24 @@ static void draw_dot(GContext *ctx, GPoint center, int16_t rx, int16_t ry, int a
   };
   graphics_fill_circle(ctx, p, 1);
 }
+#endif
 
-// Draws 3 dots (ellipsis) along the arc at the given center angle.
-// Dots are spaced 6° apart, centred on `center_deg`.
-static void draw_ellipsis(GContext *ctx, GPoint center, int16_t rx, int16_t ry, int center_deg) {
-  draw_dot(ctx, center, rx, ry, center_deg - 4);
-  draw_dot(ctx, center, rx, ry - 1, center_deg);
-  draw_dot(ctx, center, rx, ry, center_deg + 4);
+// Draws `count` centered dots at the bottom of the watchface.
+static void draw_dots(GContext *ctx, GPoint center, int16_t rx, int16_t ry, int count) {
+  if (count <= 0) return;
+#if DRAW_DOTS_ON_RADIUS
+  int start_deg = 180 - ((count - 1) * 4) / 2;
+  for (int i = 0; i < count; i++) {
+    int deg = start_deg + i * 4;
+    draw_dot(ctx, center, rx, (deg == 180) ? (ry - 1) : ry, deg);
+  }
+#else
+  int16_t y = center.y + ry - 1;
+  int16_t start_x = center.x - ((count - 1) * DOTS_HORIZONTAL_SPACING) / 2;
+  for (int i = 0; i < count; i++) {
+    graphics_fill_circle(ctx, GPoint(start_x + i * DOTS_HORIZONTAL_SPACING, y), 1);
+  }
+#endif
 }
 
 static void design_layer_update_proc(Layer *layer, GContext *ctx) {
@@ -43,10 +76,10 @@ static void design_layer_update_proc(Layer *layer, GContext *ctx) {
 
   graphics_context_set_fill_color(ctx, BAR_COLOR);
 
-  // if (s_connected) draw_ellipsis(ctx, arc_ctr, rx, ry,   0);  // top
-  // if (s_connected) draw_ellipsis(ctx, arc_ctr, rx, ry,  90);  // right
-  if (s_connected) draw_ellipsis(ctx, arc_ctr, rx, ry, 180);  // bottom
-  // if (s_connected) draw_ellipsis(ctx, arc_ctr, rx, ry, 270);  // left
+  int count = dot_battery_indicator_enabled()
+    ? battery_dot_count(battery_state_service_peek().charge_percent)
+    : 3;
+  draw_dots(ctx, arc_ctr, rx, ry, count);
 }
 
 // ---------------------------------------------------------------------------
@@ -65,11 +98,6 @@ void design_layer_resize(GRect bounds) {
     layer_set_frame(s_design_layer, bounds);
     layer_mark_dirty(s_design_layer);
   }
-}
-
-void design_layer_set_connected(bool connected) {
-  s_connected = connected;
-  if (s_design_layer) layer_mark_dirty(s_design_layer);
 }
 
 void design_layer_apply_theme(void) {
