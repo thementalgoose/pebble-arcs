@@ -156,6 +156,7 @@ var TOGGLES = [
   ['OutlinedArcs', 'Outlined arc borders'],
   ['ShowIndicatorText', 'Show indicator text'],
   ['AnimateIndicators', 'Animate indicators'],
+  ['STANDALONE_BATTERY_INDICATOR', 'Standalone battery indicator'],
   ['WeatherUseCelsius', 'Use Celsius']
 ];
 var QUADS = [
@@ -208,6 +209,7 @@ function build(settings, pluginStatus) {
     '<div class="card"><h2>Theme</h2>' + toggleRow('DarkTheme') + '</div>' +
     '<div class="card"><h2>Indicators</h2>' +
       toggleRow('OutlinedArcs') + toggleRow('AnimateIndicators') + toggleRow('ShowIndicatorText') +
+      toggleRow('STANDALONE_BATTERY_INDICATOR') +
       '<div class="row"><label for="IndicatorWidth">Indicator Width</label>' +
       '<input type="range" id="IndicatorWidth" min="1" max="20" step="1">' +
       '<span class="val" id="IndicatorWidthVal"></span></div>' + quadHtml + '</div>' +

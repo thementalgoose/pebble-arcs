@@ -29,7 +29,8 @@ function loadSettings() {
 function toWire(s) {
   var m = {};
   ['DarkTheme', 'QuietTimeIndicator', 'DisconnectIndicator',
-   'OutlinedArcs', 'ShowIndicatorText', 'WeatherUseCelsius', 'AnimateIndicators'].forEach(function(k) {
+   'OutlinedArcs', 'ShowIndicatorText', 'WeatherUseCelsius', 'AnimateIndicators',
+   'STANDALONE_BATTERY_INDICATOR'].forEach(function(k) {
     m[k] = s[k] ? 1 : 0;
   });
   ['IndicatorWidth', 'WeatherUpdateInterval', 'TopLeft_Option', 'TopRight_Option',
