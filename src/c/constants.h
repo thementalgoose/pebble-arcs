@@ -66,7 +66,8 @@
 #endif
 
 #define BATTERY_LINE_HEIGHT     2
-#define BATTERY_LINE_TOP_PAD    4
+#define BATTERY_LINE_TOP_PAD    12
+#define BATTERY_WIDTH_PERCENTAGE 0.5
 
 // Layout - Indicators
 #if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)

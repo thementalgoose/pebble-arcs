@@ -30,7 +30,8 @@ static void battery_layer_update_proc(Layer *layer, GContext *ctx) {
     GTextAlignmentCenter
   );
 
-  int16_t line_w = CLAMP(text_size.w, 1, bounds.size.w);
+  int16_t raw_w = (int16_t)(text_size.w * BATTERY_WIDTH_PERCENTAGE + 0.5);
+  int16_t line_w = CLAMP(raw_w, 1, bounds.size.w);
   int16_t line_x = (bounds.size.w - line_w) / 2;
 
   graphics_context_set_fill_color(ctx, BATTERY_BG_COLOR);
