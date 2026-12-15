@@ -247,6 +247,13 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     date_layer_update_battery();
   }
 
+  // Dot battery indicator
+  t = dict_find(iter, MESSAGE_KEY_DOT_BATTERY_INDICATOR);
+  if (t) {
+    persist_write_bool(MESSAGE_KEY_DOT_BATTERY_INDICATOR, tuple_int(t) != 0);
+    design_layer_apply_theme();
+  }
+
   t = dict_find(iter, MESSAGE_KEY_WeatherCondition);
   if (t) weather_set_condition(tuple_int(t));
 
@@ -276,10 +283,10 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 static void battery_handler(BatteryChargeState state) {
   quadrants_render_all();
   date_layer_update_battery();
+  design_layer_apply_theme();
 }
 
 static void bluetooth_handler(bool connected) {
-  design_layer_set_connected(connected);
   indicators_layer_apply_theme();
 }
 
@@ -326,7 +333,6 @@ static void window_load(Window *window) {
   time_layer_update(t);
   date_layer_update(t);
 
-  design_layer_set_connected(connection_service_peek_pebble_app_connection());
   quadrants_render_all();
 }
 

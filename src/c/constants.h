@@ -155,6 +155,25 @@ extern GColor g_color_battery_fg;
 #define ARC_EDGE                PBL_IF_ROUND_ELSE(8,4)
 
 // ---------------------------------------------------------------------------
+// Dot Battery Indicator
+// ---------------------------------------------------------------------------
+#define DEFAULT_DOT_BATTERY_INDICATOR true
+#define DOT_INDICATOR_5_CUTOFF        0.9
+#define DOT_INDICATOR_4_CUTOFF        0.65
+#define DOT_INDICATOR_3_CUTOFF        0.4
+#define DOT_INDICATOR_2_CUTOFF        0.2
+// 0.0 ensures a minimum of 1 dot at >= 0%; changing to 0.1 hides all dots below 10%
+#define DOT_INDICATOR_1_CUTOFF        0.0
+
+#define DRAW_DOTS_ON_RADIUS           false
+#define DOTS_RADIUS_ANGLE_SPACING     5
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
+#define DOTS_HORIZONTAL_SPACING       6
+#else
+#define DOTS_HORIZONTAL_SPACING       4
+#endif
+
+// ---------------------------------------------------------------------------
 // Persistent storage keys (non-MESSAGE_KEY_* cached values)
 // Centralized here so modules cannot collide on storage keys.
 // ---------------------------------------------------------------------------

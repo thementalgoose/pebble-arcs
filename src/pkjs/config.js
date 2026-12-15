@@ -109,6 +109,7 @@ module.exports = {
     ShowIndicatorText: true,
     AnimateIndicators: false,
     STANDALONE_BATTERY_INDICATOR: false,
+    DOT_BATTERY_INDICATOR: true,
     IndicatorWidth: DEFAULT_INDICATOR_WIDTH,
     TopLeft_Colour: DEFAULT_TOP_LEFT_COLOUR,
     TopLeft_Option: DEFAULT_TOP_LEFT_OPTION,
