@@ -156,7 +156,7 @@ var TOGGLES = [
   ['OutlinedArcs', 'Outlined arc borders'],
   ['ShowIndicatorText', 'Show indicator text'],
   ['AnimateIndicators', 'Animate indicators'],
-  ['STANDALONE_BATTERY_INDICATOR', 'Battery Line'],
+  ['STANDALONE_BATTERY_INDICATOR', 'Battery line'],
   ['DOT_BATTERY_INDICATOR', 'Battery dots'],
   ['WeatherUseCelsius', 'Use Celsius']
 ];
@@ -166,8 +166,11 @@ var QUADS = [
 ];
 function toggleRow(id) {
   var label = TOGGLES.filter(function(t) { return t[0] === id; })[0][1];
-  return '<div class="row"><label for="' + id + '">' + label + '</label>' +
-    '<span class="sw"><input type="checkbox" id="' + id + '"><i></i></span></div>';
+  return `
+    <div class="row">
+      <label for="${id}">${label}</label>
+      <span class="sw"><input type="checkbox" id="${id}"><i></i></span>
+    </div>`;
 }
 
 function build(settings, pluginStatus) {
@@ -178,13 +181,22 @@ function build(settings, pluginStatus) {
     palette = ['000000', 'FFFFFF'];
   }
 
-  var quadHtml = '<div class="qgrid">' + QUADS.map(function(q) {
-    return '<button type="button" class="qcard ' + q[2] + '" id="' + q[0] + '_card">' +
-      '<svg class="arc" viewBox="0 0 36 36" aria-hidden="true">' +
-      '<path d="M6 30A24 24 0 0 1 30 6" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>' +
-      '<path id="' + q[0] + '_arc" d="M6 30A24 24 0 0 1 30 6" fill="none" stroke-width="5" stroke-linecap="round"/></svg>' +
-      '<div class="qi"><span class="qn">' + q[1] + '</span><span class="ql" id="' + q[0] + '_val"></span></div></button>';
-  }).join('') + '</div>';
+  var quadHtml = `
+    <div class="qgrid">
+      ${QUADS.map(function(q) {
+        return `
+      <button type="button" class="qcard ${q[2]}" id="${q[0]}_card">
+        <svg class="arc" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M6 30A24 24 0 0 1 30 6" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
+          <path id="${q[0]}_arc" d="M6 30A24 24 0 0 1 30 6" fill="none" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <div class="qi">
+          <span class="qn">${q[1]}</span>
+          <span class="ql" id="${q[0]}_val"></span>
+        </div>
+      </button>`;
+      }).join('')}
+    </div>`;
 
   var data = {
     settings: settings,
@@ -205,32 +217,81 @@ function build(settings, pluginStatus) {
   };
   var json = JSON.stringify(data).replace(/</g, '\\u003c');
 
-  var body =
-    '<h1>ARCs</h1>' +
-    '<div class="card"><h2>Theme</h2>' + toggleRow('DarkTheme') + '</div>' +
-    '<div class="card"><h2>Indicators</h2>' +
-      toggleRow('OutlinedArcs') + toggleRow('AnimateIndicators') + toggleRow('ShowIndicatorText') +
-      '<div class="row"><label for="IndicatorWidth">Indicator Width</label>' +
-      '<input type="range" id="IndicatorWidth" min="1" max="20" step="1">' +
-      '<span class="val" id="IndicatorWidthVal"></span></div>' + quadHtml + '</div>' +
-    '<div class="card"><h2>Battery</h2>' +
-      toggleRow('STANDALONE_BATTERY_INDICATOR') +
-      toggleRow('DOT_BATTERY_INDICATOR') + '</div>' +
-    '<div class="card"><h2>Statuses</h2>' +
-      '<div class="hint">Show status indicators on the watchface edges</div>' +
-      toggleRow('QuietTimeIndicator') + toggleRow('DisconnectIndicator') + '</div>' +
-    '<div class="card"><h2>Weather</h2>' +
-      '<div class="hint">Uses GPS to fetch current weather from Open-Meteo. Select "Temperature" or "Weather" in the Indicators section to display weather data.</div>' +
-      '<div class="row"><label>Update interval</label>' +
-      '<button type="button" class="pick" id="WeatherUpdateInterval_pick"></button></div>' + toggleRow('WeatherUseCelsius') +
-      '<div class="hint">Weather condition abbreviations<br>' + cfg.abbreviations.map(esc).join('<br>') + '</div></div>' +
-    '<div class="ov" id="ov"><div class="sheet"><div class="grab"></div><div class="st"><span id="sheetTitle"></span><button type="button" class="x" id="sheetClose" aria-label="Close">\u2715</button></div><div class="sb" id="sheetBody"></div></div></div>' +
-    '<div class="bar"><button id="save">Save</button></div>';
+  var body = `
+  <h1>ARCs</h1>
+  <div class="card">
+    <h2>Theme</h2>
+    ${toggleRow('DarkTheme')}
+  </div>
+  <div class="card">
+    <h2>Indicators</h2>
+    ${toggleRow('OutlinedArcs')}
+    ${toggleRow('AnimateIndicators')}
+    ${toggleRow('ShowIndicatorText')}
+    <div class="row">
+      <label for="IndicatorWidth">Indicator Width</label>
+      <input type="range" id="IndicatorWidth" min="1" max="20" step="1">
+      <span class="val" id="IndicatorWidthVal"></span>
+    </div>
+    ${quadHtml}
+  </div>
+  <div class="card">
+    <h2>Watch Battery Indicator</h2>
+    ${toggleRow('STANDALONE_BATTERY_INDICATOR')}
+    <div class="hint">
+      Draw a line under the date which shows the watch battery percentage
+    </div>
+    ${toggleRow('DOT_BATTERY_INDICATOR')}
+    <div class="hint">
+      Use the dots at the bottom of the watchface to render the watch battery percentage with 1-5 dots
+    </div>
+  </div>
+  <div class="card">
+    <h2>Statuses</h2>
+    <div class="hint">Show status indicators on the watchface edges</div>
+    ${toggleRow('QuietTimeIndicator')}
+    ${toggleRow('DisconnectIndicator')}
+  </div>
+  <div class="card">
+    <h2>Weather</h2>
+    <div class="hint">Uses GPS to fetch current weather from Open-Meteo. Select "Temperature" or "Weather" in the Indicators section to display weather data.</div>
+    <div class="row">
+      <label>Update interval</label>
+      <button type="button" class="pick" id="WeatherUpdateInterval_pick"></button>
+    </div>
+    ${toggleRow('WeatherUseCelsius')}
+    <div class="hint">
+      Weather condition abbreviations<br>
+      ${cfg.abbreviations.map(esc).join('<br>\n      ')}
+    </div>
+  </div>
+  <div class="ov" id="ov">
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="st">
+        <span id="sheetTitle"></span>
+        <button type="button" class="x" id="sheetClose" aria-label="Close">\u2715</button>
+      </div>
+      <div class="sb" id="sheetBody"></div>
+    </div>
+  </div>
+  <div class="bar">
+    <button id="save">Save</button>
+  </div>`;
 
-  return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">' +
-    '<title>ARCs</title><style>' + CSS + '</style></head><body>' + body +
-    '<script>window.__DATA__=' + json + ';' + SCRIPT + '</script></body></html>';
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>ARCs</title>
+  <style>${CSS}</style>
+</head>
+<body>
+${body}
+  <script>window.__DATA__=${json};${SCRIPT}</script>
+</body>
+</html>`;
 }
 
 module.exports = { build: build };
