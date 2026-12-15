@@ -46,10 +46,9 @@ static void draw_dot(GContext *ctx, GPoint center, int16_t rx, int16_t ry, int a
 static void draw_dots(GContext *ctx, GPoint center, int16_t rx, int16_t ry, int count) {
   if (count <= 0) return;
 #if DRAW_DOTS_ON_RADIUS
-  int start_deg = 180 - ((count - 1) * 4) / 2;
+  int start_deg = 180 - ((count - 1) * DOTS_RADIUS_ANGLE_SPACING) / 2;
   for (int i = 0; i < count; i++) {
-    int deg = start_deg + i * 4;
-    draw_dot(ctx, center, rx, (deg == 180) ? (ry - 1) : ry, deg);
+    draw_dot(ctx, center, rx, ry, start_deg + i * DOTS_RADIUS_ANGLE_SPACING);
   }
 #else
   int16_t y = center.y + ry - 1;
