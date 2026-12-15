@@ -17,6 +17,8 @@ GColor g_color_bar;
 GColor g_color_hour;
 GColor g_color_minute;
 GColor g_color_indicator;
+GColor g_color_battery_bg;
+GColor g_color_battery_fg;
 
 static Window *s_window;
 
@@ -32,12 +34,16 @@ static void theme_apply(bool dark) {
     g_color_hour       = GColorWhite;
     g_color_minute     = GColorLightGray;
     g_color_indicator  = GColorWhite;
+    g_color_battery_bg = GColorDarkGray;
+    g_color_battery_fg = GColorLightGray;
   } else {
     g_color_background = GColorWhite;
     g_color_bar        = GColorBlack;
     g_color_hour       = GColorBlack;
     g_color_minute     = GColorDarkGray;
     g_color_indicator  = GColorBlack;
+    g_color_battery_bg = GColorLightGray;
+    g_color_battery_fg = GColorDarkGray;
   }
   if (s_window && window_is_loaded(s_window)) {
     window_set_background_color(s_window, g_color_background);
@@ -234,6 +240,13 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   t = dict_find(iter, MESSAGE_KEY_AnimateIndicators);
   if (t) indicators_set_animated(tuple_int(t) != 0);
 
+  // Standalone battery indicator
+  t = dict_find(iter, MESSAGE_KEY_STANDALONE_BATTERY_INDICATOR);
+  if (t) {
+    persist_write_bool(MESSAGE_KEY_STANDALONE_BATTERY_INDICATOR, tuple_int(t) != 0);
+    date_layer_update_battery();
+  }
+
   t = dict_find(iter, MESSAGE_KEY_WeatherCondition);
   if (t) weather_set_condition(tuple_int(t));
 
@@ -262,6 +275,7 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 
 static void battery_handler(BatteryChargeState state) {
   quadrants_render_all();
+  date_layer_update_battery();
 }
 
 static void bluetooth_handler(bool connected) {

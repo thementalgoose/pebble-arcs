@@ -65,6 +65,9 @@
 #define DATE_INSET              4
 #endif
 
+#define BATTERY_LINE_HEIGHT     2
+#define BATTERY_LINE_TOP_PAD    4
+
 // Layout - Indicators
 #if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
 #define INDICATOR_FONT          fonts_get_system_font(FONT_KEY_GOTHIC_24)
@@ -89,12 +92,16 @@ extern GColor g_color_bar;
 extern GColor g_color_hour;
 extern GColor g_color_minute;
 extern GColor g_color_indicator;
+extern GColor g_color_battery_bg;
+extern GColor g_color_battery_fg;
 
 #define BACKGROUND_COLOR      g_color_background
 #define BAR_COLOR             g_color_bar
 #define HOUR_TEXT_COLOR       g_color_hour
 #define MINUTE_TEXT_COLOR     g_color_minute
 #define INDICATOR_TEXT_COLOR  g_color_indicator
+#define BATTERY_BG_COLOR      g_color_battery_bg
+#define BATTERY_FG_COLOR      g_color_battery_fg
 
 // ---------------------------------------------------------------------------
 // Utilities

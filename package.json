@@ -68,7 +68,8 @@
       "Complication4_Label",
       "Complication5_Percent",
       "Complication5_Label",
-      "AnimateIndicators"
+      "AnimateIndicators",
+      "STANDALONE_BATTERY_INDICATOR"
     ],
     "resources": {
       "media": [
