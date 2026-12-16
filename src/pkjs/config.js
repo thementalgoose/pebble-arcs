@@ -90,6 +90,14 @@ let abbreviations = [
   "RSNW: Rain & Snow (plugin)",
   "--: Unknown (plugin)"
 ]
+let batteryDots = [
+  "5 dots: 100% - 91%",
+  "4 dots: 90% - 71%",
+  "3 dots: 70% - 51%",
+  "2 dots: 50% - 31%",
+  "1 dot: 30% - 11%",
+  "0 dots: 10% - 0%"
+]
 
 
 module.exports = {
@@ -100,6 +108,7 @@ module.exports = {
   complicationBounds: complicationBounds,
   colorLayout: COLOR_LAYOUT,
   abbreviations: abbreviations,
+  batteryDots: batteryDots,
   isColorWatch: isColorWatch,
   defaults: {
     DarkTheme: DEFAULT_DARK_THEME,
