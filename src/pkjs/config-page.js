@@ -243,7 +243,7 @@ function build(settings, pluginStatus) {
     </div>
     ${toggleRow('DOT_BATTERY_INDICATOR')}
     <div class="hint">
-      Use the dots at the bottom of the watchface<br>
+      Use the dots at the bottom of the watchface to display the battery percentage<br>
       - ${cfg.batteryDots.map(esc).join('<br>\n      - ')}
     </div>
   </div>
