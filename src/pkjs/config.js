@@ -91,12 +91,12 @@ let abbreviations = [
   "--: Unknown (plugin)"
 ]
 let batteryDots = [
-  "5 dots: 100% - 81%",
-  "4 dots: 80% - 61%",
-  "3 dots: 60% - 41%",
-  "2 dots: 40% - 21%",
-  "1 dot: 20% - 6%",
-  "0 dots: 5% - 0%"
+  "5 dots: 100% - 91%",
+  "4 dots: 90% - 71%",
+  "3 dots: 70% - 51%",
+  "2 dots: 50% - 31%",
+  "1 dot: 30% - 11%",
+  "0 dots: 10% - 0%"
 ]
 
 

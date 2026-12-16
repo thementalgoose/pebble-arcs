@@ -158,12 +158,12 @@ extern GColor g_color_battery_fg;
 // Dot Battery Indicator
 // ---------------------------------------------------------------------------
 #define DEFAULT_DOT_BATTERY_INDICATOR true
-#define DOT_INDICATOR_5_CUTOFF        0.81
-#define DOT_INDICATOR_4_CUTOFF        0.61
-#define DOT_INDICATOR_3_CUTOFF        0.41
-#define DOT_INDICATOR_2_CUTOFF        0.21
+#define DOT_INDICATOR_5_CUTOFF        0.91
+#define DOT_INDICATOR_4_CUTOFF        0.71
+#define DOT_INDICATOR_3_CUTOFF        0.51
+#define DOT_INDICATOR_2_CUTOFF        0.31
 // 0.0 ensures a minimum of 1 dot at >= 0%; changing to 0.1 hides all dots below 10%
-#define DOT_INDICATOR_1_CUTOFF        0.06
+#define DOT_INDICATOR_1_CUTOFF        0.11
 
 #define DRAW_DOTS_ON_RADIUS           false
 #define DOTS_RADIUS_ANGLE_SPACING     5
