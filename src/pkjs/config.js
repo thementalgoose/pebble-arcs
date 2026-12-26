@@ -14,7 +14,22 @@ let indicatorOptions = [
 
 // Options backed by Pebble plugin sources (shown under "Plugin Data")
 let pluginOptions = [
-  { label: "Phone Battery", value: 11 },
+  { label: "Phone Battery",       value: 11 },
+  { label: "Phone Cell",          value: 17 },
+  { label: "Phone Wifi",          value: 18 },
+  { label: "Phone Mobile Data",   value: 19 },
+  { label: "Weather Temp",        value: 20 },
+  { label: "Weather Feels Like",  value: 21 },
+  { label: "Weather High",        value: 22 },
+  { label: "Weather Low",         value: 23 },
+  { label: "Weather Hourly Temp", value: 24 },
+  { label: "Music Playing",       value: 25, hidden: true },
+  { label: "Music Title",         value: 26, hidden: true },
+  { label: "Music Artist",        value: 27, hidden: true },
+  { label: "Music Album",         value: 28, hidden: true },
+  { label: "Notification Name",   value: 29, hidden: true },
+  { label: "Notification Body",   value: 30, hidden: true },
+  { label: "Notification App",    value: 31, hidden: true },
   { label: "Complication Slot 1", value: 12 },
   { label: "Complication Slot 2", value: 13 },
   { label: "Complication Slot 3", value: 14 },
@@ -38,16 +53,14 @@ if (platform === 'emery') {
   DEFAULT_INDICATOR_WIDTH = 10;
 }
 
-let DEFAULT_TOP_LEFT_COLOUR = isColorWatch ? "f5e39a" : "ffffff";
-let DEFAULT_TOP_LEFT_OPTION = 3;
-let DEFAULT_TOP_RIGHT_COLOUR = isColorWatch ? "a7d89b" : "ffffff";
-let DEFAULT_TOP_RIGHT_OPTION = 1;
-let DEFAULT_BOTTOM_LEFT_COLOUR = isColorWatch ? "f0a7a7" : "ffffff";
-let DEFAULT_BOTTOM_LEFT_OPTION = 4;
-let DEFAULT_BOTTOM_RIGHT_COLOUR = isColorWatch ? "a6d0ff" : "ffffff";
-let DEFAULT_BOTTOM_RIGHT_OPTION = 0;
+let INDICATORS = [
+  { id: "TopLeft",     label: "Top Left",     cardClass: "tl", hasColor: true,  allowUnset: false, defaultOption: 3,  defaultColour: isColorWatch ? "f5e39a" : "ffffff" },
+  { id: "TopRight",    label: "Top Right",    cardClass: "tr", hasColor: true,  allowUnset: false, defaultOption: 1,  defaultColour: isColorWatch ? "a7d89b" : "ffffff" },
+  { id: "BottomLeft",  label: "Bottom Left",  cardClass: "bl", hasColor: true,  allowUnset: false, defaultOption: 4,  defaultColour: isColorWatch ? "f0a7a7" : "ffffff" },
+  { id: "BottomRight", label: "Bottom Right", cardClass: "br", hasColor: true,  allowUnset: false, defaultOption: 0,  defaultColour: isColorWatch ? "a6d0ff" : "ffffff" },
+  { id: "Bottom",      label: "Bottom",       cardClass: "",   hasColor: false, allowUnset: true,  defaultOption: -1, defaultColour: "ffffff" },
+];
 
-let DEFAULT_THIN_ARCS = true;
 let DEFAULT_OUTLINED_ARCS = isColorWatch ? false : true;
 
 let boundsData = require('./indicators.json');
@@ -100,8 +113,29 @@ let batteryDots = [
 ]
 
 
+let defaults = {
+  DarkTheme: DEFAULT_DARK_THEME,
+  QuietTimeIndicator: true,
+  DisconnectIndicator: true,
+  OutlinedArcs: DEFAULT_OUTLINED_ARCS,
+  ShowIndicatorText: true,
+  AnimateIndicators: false,
+  STANDALONE_BATTERY_INDICATOR: false,
+  DOT_BATTERY_INDICATOR: true,
+  IndicatorWidth: DEFAULT_INDICATOR_WIDTH,
+  WeatherUpdateInterval: DEFAULT_WEATHER_UPDATE_INTERVAL,
+  WeatherUseCelsius: DEFAULT_WEATHER_USE_CELSIUS,
+};
+INDICATORS.forEach(function(ind) {
+  defaults[ind.id + '_Colour'] = ind.defaultColour;
+  defaults[ind.id + '_Option'] = ind.defaultOption;
+  defaults[ind.id + '_Min'] = defaultBound(ind.defaultOption, 'min');
+  defaults[ind.id + '_Max'] = defaultBound(ind.defaultOption, 'max');
+});
+
 module.exports = {
   options: options,
+  indicators: INDICATORS,
   indicatorOptions: indicatorOptions,
   pluginOptions: pluginOptions,
   indicatorBounds: indicatorBounds,
@@ -110,33 +144,5 @@ module.exports = {
   abbreviations: abbreviations,
   batteryDots: batteryDots,
   isColorWatch: isColorWatch,
-  defaults: {
-    DarkTheme: DEFAULT_DARK_THEME,
-    QuietTimeIndicator: true,
-    DisconnectIndicator: true,
-    OutlinedArcs: DEFAULT_OUTLINED_ARCS,
-    ShowIndicatorText: true,
-    AnimateIndicators: false,
-    STANDALONE_BATTERY_INDICATOR: false,
-    DOT_BATTERY_INDICATOR: true,
-    IndicatorWidth: DEFAULT_INDICATOR_WIDTH,
-    TopLeft_Colour: DEFAULT_TOP_LEFT_COLOUR,
-    TopLeft_Option: DEFAULT_TOP_LEFT_OPTION,
-    TopLeft_Min: defaultBound(DEFAULT_TOP_LEFT_OPTION, 'min'),
-    TopLeft_Max: defaultBound(DEFAULT_TOP_LEFT_OPTION, 'max'),
-    TopRight_Colour: DEFAULT_TOP_RIGHT_COLOUR,
-    TopRight_Option: DEFAULT_TOP_RIGHT_OPTION,
-    TopRight_Min: defaultBound(DEFAULT_TOP_RIGHT_OPTION, 'min'),
-    TopRight_Max: defaultBound(DEFAULT_TOP_RIGHT_OPTION, 'max'),
-    BottomLeft_Colour: DEFAULT_BOTTOM_LEFT_COLOUR,
-    BottomLeft_Option: DEFAULT_BOTTOM_LEFT_OPTION,
-    BottomLeft_Min: defaultBound(DEFAULT_BOTTOM_LEFT_OPTION, 'min'),
-    BottomLeft_Max: defaultBound(DEFAULT_BOTTOM_LEFT_OPTION, 'max'),
-    BottomRight_Colour: DEFAULT_BOTTOM_RIGHT_COLOUR,
-    BottomRight_Option: DEFAULT_BOTTOM_RIGHT_OPTION,
-    BottomRight_Min: defaultBound(DEFAULT_BOTTOM_RIGHT_OPTION, 'min'),
-    BottomRight_Max: defaultBound(DEFAULT_BOTTOM_RIGHT_OPTION, 'max'),
-    WeatherUpdateInterval: DEFAULT_WEATHER_UPDATE_INTERVAL,
-    WeatherUseCelsius: DEFAULT_WEATHER_USE_CELSIUS,
-  },
+  defaults: defaults,
 };

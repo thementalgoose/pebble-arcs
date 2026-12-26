@@ -83,6 +83,8 @@
 #endif
 #define INDICATOR_TEXT_INSET    7
 #define INNER_TEXT_PADDING      4
+#define BOTTOM_INDICATOR_FONT   fonts_get_system_font(FONT_KEY_GOTHIC_18)
+#define BOTTOM_INDICATOR_HEIGHT 22
 
 // ---------------------------------------------------------------------------
 // Themes — runtime color globals (set by theme_apply in pebble-arcs.c)
@@ -182,6 +184,9 @@ enum {
   PERSIST_KEY_CACHED_WEATHER_TEMP     = 0xFEF1,
   PERSIST_KEY_CACHED_WEATHER_COND     = 0xFEF2,
   PERSIST_KEY_CACHED_PHONE_BATTERY    = 0xFEF3,
-  PERSIST_KEY_COMPLICATION_PCT_BASE   = 0xFF00, // + slot (1..5 -> 0xFF01..0xFF05)
-  PERSIST_KEY_COMPLICATION_LABEL_BASE = 0xFF10, // + slot (1..5 -> 0xFF11..0xFF15)
+  PERSIST_KEY_COMPLICATION_PCT_BASE     = 0xFF00, // + slot (1..5 -> 0xFF01..0xFF05)
+  PERSIST_KEY_COMPLICATION_LABEL_BASE   = 0xFF10, // + slot (1..5 -> 0xFF11..0xFF15)
+  PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE   = 0xFF20, // + idx (0..9 -> Phone 0..2, Music 3..6, Notif 7..9)
+  PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE = 0xFF30, // + idx (0..9)
+  PERSIST_KEY_PLUGIN_TEMP_BASE          = 0xFF40, // + idx (0..4 -> Temp, FeelsLike, High, Low, Hourly)
 };
