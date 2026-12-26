@@ -55,7 +55,33 @@ var QUADRANT_KEYS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'];
 var OPTION_PHONE_BATTERY = 11;
 var OPTION_COMPLICATION_BASE = 11;   // slot n has option value 11 + n
 var SLOT_COUNT = 5;
-var phoneBatterySub = null;
+var TEMP_UNAVAILABLE = -999;
+var DEDICATED_GROUPS = [
+  {
+    id: 'phone_state',
+    category: 'phone',
+    item: 'phone_state',
+    entries: [
+      { option: 11, prop: 'battery_level', type: 'battery' },
+      { option: 17, prop: 'cell',          type: 'display', key: 'PhoneCell' },
+      { option: 18, prop: 'wifi',          type: 'display', key: 'PhoneWifi' },
+      { option: 19, prop: 'mobile_data',   type: 'display', key: 'PhoneMobileData' }
+    ]
+  },
+  {
+    id: 'weather_location',
+    category: 'weather',
+    item: 'location',
+    entries: [
+      { option: 20, prop: 'temperature',        type: 'temp', key: 'PluginWeather_Temp' },
+      { option: 21, prop: 'feels_like',         type: 'temp', key: 'PluginWeather_FeelsLike' },
+      { option: 22, prop: 'high',               type: 'temp', key: 'PluginWeather_High' },
+      { option: 23, prop: 'low',                type: 'temp', key: 'PluginWeather_Low' },
+      { option: 24, prop: 'hourly_temperature', type: 'temp', key: 'PluginWeather_HourlyTemp' }
+    ]
+  }
+];
+var groupSubs = {};
 var slotSubs = {};
 var lastSent = {};
 
@@ -72,17 +98,61 @@ function sendPhoneBattery(value) {
     function(e) { console.log('Phone battery send failed: ' + JSON.stringify(e)); });
 }
 
+function emitDisplay(prefix, display) {
+  var cacheKey = prefix + ':' + display.percent + '|' + display.label;
+  if (lastSent[prefix] === cacheKey) return;
+  lastSent[prefix] = cacheKey;
+  var msg = {};
+  msg[prefix + '_Percent'] = display.percent;
+  msg[prefix + '_Label'] = display.label;
+  Pebble.sendAppMessage(msg,
+    function() { console.log(prefix + ' sent: ' + cacheKey); },
+    function(e) { delete lastSent[prefix]; console.log(prefix + ' send failed: ' + JSON.stringify(e)); });
+}
+
+function emitTemp(key, tempC) {
+  if (lastSent[key] === tempC) return;
+  lastSent[key] = tempC;
+  var msg = {};
+  msg[key] = tempC;
+  Pebble.sendAppMessage(msg,
+    function() { console.log(key + ' sent: ' + tempC); },
+    function(e) { delete lastSent[key]; console.log(key + ' send failed: ' + JSON.stringify(e)); });
+}
+
+function extractBatteryLevel(prop) {
+  var level = -1;
+  if (prop && prop.numericValue && typeof prop.numericValue.value === 'number') {
+    level = Math.round(prop.numericValue.value);
+  } else if (prop && prop.shortText && prop.shortText.text) {
+    level = parseInt(prop.shortText.text, 10);
+    if (isNaN(level)) level = -1;
+  }
+  return level;
+}
+
+function extractCelsius(prop) {
+  if (!prop || typeof prop !== 'object') return TEMP_UNAVAILABLE;
+  var val = null;
+  var isFahrenheit = false;
+  if (prop.numericValue && typeof prop.numericValue.value === 'number' && isFinite(prop.numericValue.value)) {
+    val = prop.numericValue.value;
+    if (prop.numericValue.unit && /f/i.test(prop.numericValue.unit)) isFahrenheit = true;
+  } else if (prop.shortText && typeof prop.shortText.text === 'string') {
+    var parsed = parseFloat(prop.shortText.text);
+    if (!isNaN(parsed) && isFinite(parsed)) {
+      val = parsed;
+      if (/f\s*$/i.test(prop.shortText.text)) isFahrenheit = true;
+    }
+  }
+  if (val === null) return TEMP_UNAVAILABLE;
+  if (isFahrenheit) val = (val - 32) * 5 / 9;
+  return Math.round(val);
+}
+
 // Send a slot's display value, but only when it differs from the last one sent
 function emitSlot(n, display) {
-  var key = display.percent + '|' + display.label;
-  if (lastSent[n] === key) return;
-  lastSent[n] = key;
-  var msg = {};
-  msg['Complication' + n + '_Percent'] = display.percent;
-  msg['Complication' + n + '_Label'] = display.label;
-  Pebble.sendAppMessage(msg,
-    function() { console.log('Complication ' + n + ' sent: ' + key); },
-    function(e) { delete lastSent[n]; console.log('Complication ' + n + ' send failed: ' + JSON.stringify(e)); });
+  emitDisplay('Complication' + n, display);
 }
 
 function slotEntry(update, n) {
@@ -131,11 +201,57 @@ function startSlot(n) {
     },
     onError: function() { emitSlot(n, comps.UNSUPPORTED); }
   });
-  slotSubs[n] = { stop: function() { stopInner(); outer.unsubscribe(); delete lastSent[n]; } };
+  slotSubs[n] = { stop: function() { stopInner(); outer.unsubscribe(); delete lastSent['Complication' + n]; } };
 }
 
 function stopSlot(n) {
   if (slotSubs[n]) { slotSubs[n].stop(); delete slotSubs[n]; }
+}
+
+function stopGroup(id) {
+  if (groupSubs[id]) {
+    groupSubs[id].sub.unsubscribe();
+    groupSubs[id].entries.forEach(function(e) { if (e.key) delete lastSent[e.key]; });
+    delete groupSubs[id];
+  }
+}
+
+function syncDedicatedGroup(group, used) {
+  var active = group.entries.filter(function(e) { return used[e.option]; });
+  var propsKey = active.map(function(e) { return e.prop; }).join(',');
+  if (groupSubs[group.id] && groupSubs[group.id].propsKey === propsKey) return;
+  stopGroup(group.id);
+  if (active.length === 0) return;
+
+  var sub = Pebble.subscribeToSource({
+    category: group.category,
+    item: group.item,
+    properties: active.map(function(e) { return e.prop; }),
+    onData: function(update) {
+      var inst = update && update.instances && update.instances[0];
+      var props = (inst && inst.properties) || {};
+      active.forEach(function(e) {
+        var prop = props[e.prop];
+        if (e.type === 'battery') {
+          sendPhoneBattery(extractBatteryLevel(prop));
+        } else if (e.type === 'display') {
+          emitDisplay(e.key, comps.toDisplay(prop));
+        } else if (e.type === 'temp') {
+          emitTemp(e.key, extractCelsius(prop));
+        }
+      });
+    },
+    onError: function(err) {
+      console.log(group.id + ' error: ' + (err && err.code) + ' ' + (err && err.message));
+      var errDisplay = (err && err.code === 'PERMISSION_DENIED') ? comps.NO_PERMISSION : comps.UNSUPPORTED;
+      active.forEach(function(e) {
+        if (e.type === 'battery') sendPhoneBattery(-1);
+        else if (e.type === 'display') emitDisplay(e.key, errDisplay);
+        else if (e.type === 'temp') emitTemp(e.key, TEMP_UNAVAILABLE);
+      });
+    }
+  });
+  groupSubs[group.id] = { sub: sub, propsKey: propsKey, entries: active };
 }
 
 function syncPluginSubscriptions(settings) {
@@ -144,39 +260,21 @@ function syncPluginSubscriptions(settings) {
 
   if (!pluginsSupported()) {
     console.log('Plugins not supported by this Pebble app');
-    if (used[OPTION_PHONE_BATTERY]) sendPhoneBattery(-1);
+    DEDICATED_GROUPS.forEach(function(group) {
+      group.entries.forEach(function(e) {
+        if (!used[e.option]) return;
+        if (e.type === 'battery') sendPhoneBattery(-1);
+        else if (e.type === 'display') emitDisplay(e.key, comps.UNSUPPORTED);
+        else if (e.type === 'temp') emitTemp(e.key, TEMP_UNAVAILABLE);
+      });
+    });
     for (var s = 1; s <= SLOT_COUNT; s++) {
       if (used[OPTION_COMPLICATION_BASE + s]) emitSlot(s, comps.UNSUPPORTED);
     }
     return;
   }
 
-  if (used[OPTION_PHONE_BATTERY] && !phoneBatterySub) {
-    phoneBatterySub = Pebble.subscribeToSource({
-      category: 'phone',
-      item: 'phone_state',
-      properties: ['battery_level'],
-      onData: function(update) {
-        var inst = update && update.instances && update.instances[0];
-        var prop = inst && inst.properties && inst.properties.battery_level;
-        var level = -1;
-        if (prop && prop.numericValue && typeof prop.numericValue.value === 'number') {
-          level = Math.round(prop.numericValue.value);
-        } else if (prop && prop.shortText && prop.shortText.text) {
-          level = parseInt(prop.shortText.text, 10);
-          if (isNaN(level)) level = -1;
-        }
-        sendPhoneBattery(level);
-      },
-      onError: function(err) {
-        console.log('Phone battery error: ' + (err && err.code) + ' ' + (err && err.message));
-        sendPhoneBattery(-1);
-      }
-    });
-  } else if (!used[OPTION_PHONE_BATTERY] && phoneBatterySub) {
-    phoneBatterySub.unsubscribe();
-    phoneBatterySub = null;
-  }
+  DEDICATED_GROUPS.forEach(function(group) { syncDedicatedGroup(group, used); });
 
   for (var n = 1; n <= SLOT_COUNT; n++) {
     if (used[OPTION_COMPLICATION_BASE + n]) startSlot(n); else stopSlot(n);
@@ -223,33 +321,44 @@ function getPluginStatus(cb) {
   var status = {};
   if (!pluginsSupported()) {
     var reason = "Plugins aren't supported by your Pebble app (needs version 2.0.0 or later).";
-    status[OPTION_PHONE_BATTERY] = { enabled: false, reason: reason };
+    DEDICATED_GROUPS.forEach(function(group) {
+      group.entries.forEach(function(e) { status[e.option] = { enabled: false, reason: reason }; });
+    });
     for (var s = 1; s <= SLOT_COUNT; s++) status[OPTION_COMPLICATION_BASE + s] = { enabled: false, reason: reason };
     cb(status);
     return;
   }
+
+  var weatherGroup = DEDICATED_GROUPS.filter(function(g) { return g.category === 'weather'; })[0];
+  var locCheck = queryPermission('Location').then(function(state) {
+    if (state === 'denied' && weatherGroup) {
+      var reason = 'Location permission is denied for this watchface. Allow it in the Pebble app to use this reading.';
+      weatherGroup.entries.forEach(function(e) { status[e.option] = { enabled: false, reason: reason }; });
+    }
+  });
+
   readComplicationEntries(function(entries) {
-    if (!entries) { cb(status); return; }   // couldn't check: leave everything enabled
-    var pending = [];
-    var slots = [];
-    for (var n = 1; n <= SLOT_COUNT; n++) {
-      (function(n) {
-        var e = entries[n];
-        var opt = OPTION_COMPLICATION_BASE + n;
-        if (!e) {
-          status[opt] = { enabled: false, reason: 'Slot ' + n + ' has no reading. Set one in the Pebble app under Settings \u2192 Plugins \u2192 Complications.' };
-          return;
-        }
-        var detail = e.category + ' \u00b7 ' + e.property;
-        var perm = CATEGORY_PERMISSION[e.category];
-        status[opt] = { enabled: true, detail: detail };
-        pending.push(queryPermission(perm).then(function(state) {
-          if (state === 'denied') {
-            status[opt] = { enabled: false, detail: detail,
-              reason: perm + ' permission is denied for this watchface. Allow it in the Pebble app to use this reading.' };
+    var pending = [locCheck];
+    if (entries) {
+      for (var n = 1; n <= SLOT_COUNT; n++) {
+        (function(n) {
+          var e = entries[n];
+          var opt = OPTION_COMPLICATION_BASE + n;
+          if (!e) {
+            status[opt] = { enabled: false, reason: 'Slot ' + n + ' has no reading. Set one in the Pebble app under Settings \u2192 Plugins \u2192 Complications.' };
+            return;
           }
-        }));
-      })(n);
+          var detail = e.category + ' \u00b7 ' + e.property;
+          var perm = CATEGORY_PERMISSION[e.category];
+          status[opt] = { enabled: true, detail: detail };
+          pending.push(queryPermission(perm).then(function(state) {
+            if (state === 'denied') {
+              status[opt] = { enabled: false, detail: detail,
+                reason: perm + ' permission is denied for this watchface. Allow it in the Pebble app to use this reading.' };
+            }
+          }));
+        })(n);
+      }
     }
     Promise.all(pending).then(function() { cb(status); }, function() { cb(status); });
   });

@@ -184,4 +184,7 @@ enum {
   PERSIST_KEY_CACHED_PHONE_BATTERY    = 0xFEF3,
   PERSIST_KEY_COMPLICATION_PCT_BASE   = 0xFF00, // + slot (1..5 -> 0xFF01..0xFF05)
   PERSIST_KEY_COMPLICATION_LABEL_BASE = 0xFF10, // + slot (1..5 -> 0xFF11..0xFF15)
+  PERSIST_KEY_PHONE_STATE_PCT_BASE    = 0xFF20, // + idx (0..2 -> Cell, Wifi, Mobile Data)
+  PERSIST_KEY_PHONE_STATE_LABEL_BASE  = 0xFF30, // + idx (0..2)
+  PERSIST_KEY_PLUGIN_TEMP_BASE        = 0xFF40, // + idx (0..4 -> Temp, FeelsLike, High, Low, Hourly)
 };

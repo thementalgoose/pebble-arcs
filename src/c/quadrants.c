@@ -58,7 +58,12 @@ static void default_bounds_for(int option, int *min_out, int *max_out) {
     case METRIC_STEPS:             *min_out = 0;  *max_out = 5000; break;
     case METRIC_DISTANCE:          *min_out = 0;  *max_out = 5000; break;
     case METRIC_CALORIES:          *min_out = 0;  *max_out = 2000; break;
-    case METRIC_TEMPERATURE:       *min_out = 5;  *max_out = 35;   break;
+    case METRIC_TEMPERATURE:
+    case METRIC_PLUGIN_TEMPERATURE:
+    case METRIC_PLUGIN_FEELS_LIKE:
+    case METRIC_PLUGIN_HIGH:
+    case METRIC_PLUGIN_LOW:
+    case METRIC_PLUGIN_HOURLY_TEMP: *min_out = 5;  *max_out = 35;   break;
     case METRIC_WEATHER_CONDITION: *min_out = 0;  *max_out = 7;    break;
     default:                       *min_out = 0;  *max_out = 100;  break;
   }
@@ -96,7 +101,7 @@ void quadrants_load(void) {
     uint32_t opt_key = option_key_for((Quadrant)q);
     int option = persist_exists(opt_key) ? persist_read_int(opt_key) : k_default_options[q];
     // Reject stale values outside the valid option range (e.g. from a previous key layout)
-    s_options[q] = (option >= METRIC_WEEK && option <= METRIC_COMPLICATION_5)
+    s_options[q] = (option >= METRIC_WEEK && option <= METRIC_OPTION_MAX)
       ? option : k_default_options[q];
 
     int def_min, def_max;
@@ -128,7 +133,7 @@ void quadrants_render_all(void) {
 }
 
 void quadrants_set_option(Quadrant q, int option) {
-  if (option < METRIC_WEEK || option > METRIC_COMPLICATION_5) {
+  if (option < METRIC_WEEK || option > METRIC_OPTION_MAX) {
     option = k_default_options[q];
   }
   s_options[q] = option;

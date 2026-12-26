@@ -16,7 +16,15 @@
     "13": { "name": "Complication Slot 2", "min": 0,  "max": 100,  "editable": false },
     "14": { "name": "Complication Slot 3", "min": 0,  "max": 100,  "editable": false },
     "15": { "name": "Complication Slot 4", "min": 0,  "max": 100,  "editable": false },
-    "16": { "name": "Complication Slot 5", "min": 0,  "max": 100,  "editable": false }
+    "16": { "name": "Complication Slot 5", "min": 0,  "max": 100,  "editable": false },
+    "17": { "name": "Phone Cell",          "min": 0,  "max": 100,  "editable": false },
+    "18": { "name": "Phone Wifi",          "min": 0,  "max": 100,  "editable": false },
+    "19": { "name": "Phone Mobile Data",   "min": 0,  "max": 100,  "editable": false },
+    "20": { "name": "Weather Temp",        "min": 5,  "max": 35,   "editable": true  },
+    "21": { "name": "Weather Feels Like",  "min": 5,  "max": 35,   "editable": true  },
+    "22": { "name": "Weather High",        "min": 5,  "max": 35,   "editable": true  },
+    "23": { "name": "Weather Low",         "min": 5,  "max": 35,   "editable": true  },
+    "24": { "name": "Weather Hourly Temp", "min": 5,  "max": 35,   "editable": true  }
   },
   "complications": {
     "temperature":    { "min": 5,  "max": 35,   "editable": true  },

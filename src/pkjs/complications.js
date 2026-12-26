@@ -24,9 +24,10 @@ function formatNumber(v, unit) {
   return unit ? s + unit : s;
 }
 
-function trimLabel(s) {
+function trimLabel(s, maxLen) {
   s = String(s);
-  return s.length > LABEL_MAX ? s.slice(0, LABEL_MAX) : s;
+  var limit = maxLen || LABEL_MAX;
+  return s.length > limit ? s.slice(0, limit) : s;
 }
 
 function toDisplay(prop) {
@@ -36,7 +37,7 @@ function toDisplay(prop) {
 
   var n = prop.numericValue;
   if (n && typeof n.value === 'number' && isFinite(n.value)) {
-    var percent = 0;
+    var percent = 50;
     if (typeof n.min === 'number' && typeof n.max === 'number' && n.max > n.min) {
       percent = (n.value - n.min) * 100 / (n.max - n.min);
     } else if (n.unit === '%') {
@@ -65,8 +66,8 @@ function toDisplay(prop) {
       };
     }
     return {
-      percent: 100,
-      label: trimLabel(shortText)
+      percent: 50,
+      label: trimLabel(shortText, 4)
     };
   }
 

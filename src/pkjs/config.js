@@ -14,7 +14,15 @@ let indicatorOptions = [
 
 // Options backed by Pebble plugin sources (shown under "Plugin Data")
 let pluginOptions = [
-  { label: "Phone Battery", value: 11 },
+  { label: "Phone Battery",       value: 11 },
+  { label: "Phone Cell",          value: 17 },
+  { label: "Phone Wifi",          value: 18 },
+  { label: "Phone Mobile Data",   value: 19 },
+  { label: "Weather Temp",        value: 20 },
+  { label: "Weather Feels Like",  value: 21 },
+  { label: "Weather High",        value: 22 },
+  { label: "Weather Low",         value: 23 },
+  { label: "Weather Hourly Temp", value: 24 },
   { label: "Complication Slot 1", value: 12 },
   { label: "Complication Slot 2", value: 13 },
   { label: "Complication Slot 3", value: 14 },

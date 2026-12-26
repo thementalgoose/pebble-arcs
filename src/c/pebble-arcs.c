@@ -236,6 +236,41 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     }
   }
 
+  // Dedicated phone_state indicators (Cell, Wifi, Mobile Data)
+  {
+    const uint32_t pct_keys[PHONE_STATE_SLOTS] = {
+      MESSAGE_KEY_PhoneCell_Percent,
+      MESSAGE_KEY_PhoneWifi_Percent,
+      MESSAGE_KEY_PhoneMobileData_Percent };
+    const uint32_t label_keys[PHONE_STATE_SLOTS] = {
+      MESSAGE_KEY_PhoneCell_Label,
+      MESSAGE_KEY_PhoneWifi_Label,
+      MESSAGE_KEY_PhoneMobileData_Label };
+    for (int i = 0; i < PHONE_STATE_SLOTS; i++) {
+      Tuple *pt = dict_find(iter, pct_keys[i]);
+      Tuple *lt = dict_find(iter, label_keys[i]);
+      if (pt && lt && lt->type == TUPLE_CSTRING) {
+        metrics_set_phone_state(i, tuple_signed_int(pt), lt->value->cstring);
+      }
+    }
+  }
+
+  // Dedicated weather/location temperature indicators
+  {
+    const uint32_t temp_keys[PLUGIN_TEMP_SLOTS] = {
+      MESSAGE_KEY_PluginWeather_Temp,
+      MESSAGE_KEY_PluginWeather_FeelsLike,
+      MESSAGE_KEY_PluginWeather_High,
+      MESSAGE_KEY_PluginWeather_Low,
+      MESSAGE_KEY_PluginWeather_HourlyTemp };
+    for (int i = 0; i < PLUGIN_TEMP_SLOTS; i++) {
+      Tuple *tt = dict_find(iter, temp_keys[i]);
+      if (tt) {
+        metrics_set_plugin_temperature(i, tuple_signed_int(tt));
+      }
+    }
+  }
+
   // Animate indicator changes
   t = dict_find(iter, MESSAGE_KEY_AnimateIndicators);
   if (t) indicators_set_animated(tuple_int(t) != 0);

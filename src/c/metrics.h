@@ -20,6 +20,15 @@ typedef enum {
   METRIC_COMPLICATION_3     = 14,
   METRIC_COMPLICATION_4     = 15,
   METRIC_COMPLICATION_5     = 16,
+  METRIC_PHONE_CELL         = 17,  // plugin: phone/phone_state cell
+  METRIC_PHONE_WIFI         = 18,  // plugin: phone/phone_state wifi
+  METRIC_PHONE_MOBILE_DATA  = 19,  // plugin: phone/phone_state mobile_data
+  METRIC_PLUGIN_TEMPERATURE = 20,  // plugin: weather/location temperature
+  METRIC_PLUGIN_FEELS_LIKE  = 21,  // plugin: weather/location feels_like
+  METRIC_PLUGIN_HIGH        = 22,  // plugin: weather/location high
+  METRIC_PLUGIN_LOW         = 23,  // plugin: weather/location low
+  METRIC_PLUGIN_HOURLY_TEMP = 24,  // plugin: weather/location hourly_temperature
+  METRIC_OPTION_MAX         = METRIC_PLUGIN_HOURLY_TEMP,
 } MetricOption;
 
 typedef struct {
@@ -29,6 +38,15 @@ typedef struct {
 
 // Update the phone battery level (0-100, or negative when unavailable).
 void metrics_set_phone_battery(int percent);
+
+#define PHONE_STATE_SLOTS 3
+// Store a dedicated phone_state indicator (idx 0=Cell, 1=Wifi, 2=Mobile Data).
+void metrics_set_phone_state(int idx, int percent, const char *label);
+
+#define PLUGIN_TEMP_SLOTS 5
+#define PLUGIN_TEMP_UNAVAILABLE (-999)
+// Store a dedicated weather/location temperature in °C (idx 0..4), or <= PLUGIN_TEMP_UNAVAILABLE.
+void metrics_set_plugin_temperature(int idx, int temp_c);
 
 #define COMPLICATION_SLOTS 5
 // Complication percent: 0-100, or COMPLICATION_UNSUPPORTED / COMPLICATION_NO_PERMISSION.
