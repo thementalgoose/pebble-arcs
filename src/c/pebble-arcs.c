@@ -174,68 +174,34 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     design_layer_apply_theme();
   }
 
-  // Quadrant options (config select fields arrive as CSTRING, e.g. "5\0\0\0")
-  t = dict_find(iter, MESSAGE_KEY_TopLeft_Option);
-  if (t) quadrants_set_option(QUADRANT_NW, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_TopRight_Option);
-  if (t) quadrants_set_option(QUADRANT_NE, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomLeft_Option);
-  if (t) quadrants_set_option(QUADRANT_SW, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomRight_Option);
-  if (t) quadrants_set_option(QUADRANT_SE, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_Bottom_Option);
-  if (t) quadrants_set_bottom_option(tuple_signed_int(t));
-
-  // Quadrant arc colours (config page sends 24-bit RGB hex as int32, use GColorFromHEX to convert)
-  t = dict_find(iter, MESSAGE_KEY_TopLeft_Colour);
-  if (t) quadrants_set_color(QUADRANT_NW, GColorFromHEX(t->value->int32));
-
-  t = dict_find(iter, MESSAGE_KEY_TopRight_Colour);
-  if (t) quadrants_set_color(QUADRANT_NE, GColorFromHEX(t->value->int32));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomLeft_Colour);
-  if (t) quadrants_set_color(QUADRANT_SW, GColorFromHEX(t->value->int32));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomRight_Colour);
-  if (t) quadrants_set_color(QUADRANT_SE, GColorFromHEX(t->value->int32));
-
-  t = dict_find(iter, MESSAGE_KEY_Bottom_Colour);
-  if (t) quadrants_set_bottom_color(GColorFromHEX(t->value->int32));
-
-  // Quadrant range bounds
-  t = dict_find(iter, MESSAGE_KEY_TopLeft_Min);
-  if (t) quadrants_set_min(QUADRANT_NW, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_TopLeft_Max);
-  if (t) quadrants_set_max(QUADRANT_NW, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_TopRight_Min);
-  if (t) quadrants_set_min(QUADRANT_NE, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_TopRight_Max);
-  if (t) quadrants_set_max(QUADRANT_NE, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomLeft_Min);
-  if (t) quadrants_set_min(QUADRANT_SW, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomLeft_Max);
-  if (t) quadrants_set_max(QUADRANT_SW, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomRight_Min);
-  if (t) quadrants_set_min(QUADRANT_SE, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_BottomRight_Max);
-  if (t) quadrants_set_max(QUADRANT_SE, tuple_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_Bottom_Min);
-  if (t) quadrants_set_bottom_min(tuple_signed_int(t));
-
-  t = dict_find(iter, MESSAGE_KEY_Bottom_Max);
-  if (t) quadrants_set_bottom_max(tuple_signed_int(t));
+  // Indicators 1–5 (options, colours for 1–4, range bounds)
+  {
+    const struct {
+      uint32_t opt_key;
+      uint32_t col_key;
+      uint32_t min_key;
+      uint32_t max_key;
+    } k_slot_keys[INDICATOR_COUNT] = {
+      { MESSAGE_KEY_TopLeft_Option,     MESSAGE_KEY_TopLeft_Colour,     MESSAGE_KEY_TopLeft_Min,     MESSAGE_KEY_TopLeft_Max     },
+      { MESSAGE_KEY_TopRight_Option,    MESSAGE_KEY_TopRight_Colour,    MESSAGE_KEY_TopRight_Min,    MESSAGE_KEY_TopRight_Max    },
+      { MESSAGE_KEY_BottomLeft_Option,  MESSAGE_KEY_BottomLeft_Colour,  MESSAGE_KEY_BottomLeft_Min,  MESSAGE_KEY_BottomLeft_Max  },
+      { MESSAGE_KEY_BottomRight_Option, MESSAGE_KEY_BottomRight_Colour, MESSAGE_KEY_BottomRight_Min, MESSAGE_KEY_BottomRight_Max },
+      { MESSAGE_KEY_Bottom_Option,      0,                              MESSAGE_KEY_Bottom_Min,      MESSAGE_KEY_Bottom_Max      },
+    };
+    for (int i = 0; i < INDICATOR_COUNT; i++) {
+      IndicatorSlot slot = (IndicatorSlot)i;
+      t = dict_find(iter, k_slot_keys[i].opt_key);
+      if (t) quadrants_set_option(slot, tuple_signed_int(t));
+      if (i < INDICATOR_ARC_COUNT) {
+        t = dict_find(iter, k_slot_keys[i].col_key);
+        if (t) quadrants_set_color(slot, GColorFromHEX(t->value->int32));
+      }
+      t = dict_find(iter, k_slot_keys[i].min_key);
+      if (t) quadrants_set_min(slot, tuple_signed_int(t));
+      t = dict_find(iter, k_slot_keys[i].max_key);
+      if (t) quadrants_set_max(slot, tuple_signed_int(t));
+    }
+  }
 
   // Weather configuration from config page
   t = dict_find(iter, MESSAGE_KEY_WeatherUseCelsius);
@@ -275,21 +241,35 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     }
   }
 
-  // Dedicated phone_state indicators (Cell, Wifi, Mobile Data)
+  // Dedicated display-type plugins (0..2: Phone Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification)
   {
-    const uint32_t pct_keys[PHONE_STATE_SLOTS] = {
+    const uint32_t pct_keys[DISPLAY_PLUGIN_SLOTS] = {
       MESSAGE_KEY_PhoneCell_Percent,
       MESSAGE_KEY_PhoneWifi_Percent,
-      MESSAGE_KEY_PhoneMobileData_Percent };
-    const uint32_t label_keys[PHONE_STATE_SLOTS] = {
+      MESSAGE_KEY_PhoneMobileData_Percent,
+      MESSAGE_KEY_MusicPlaying_Percent,
+      MESSAGE_KEY_MusicTitle_Percent,
+      MESSAGE_KEY_MusicArtist_Percent,
+      MESSAGE_KEY_MusicAlbum_Percent,
+      MESSAGE_KEY_NotificationName_Percent,
+      MESSAGE_KEY_NotificationBody_Percent,
+      MESSAGE_KEY_NotificationApp_Percent };
+    const uint32_t label_keys[DISPLAY_PLUGIN_SLOTS] = {
       MESSAGE_KEY_PhoneCell_Label,
       MESSAGE_KEY_PhoneWifi_Label,
-      MESSAGE_KEY_PhoneMobileData_Label };
-    for (int i = 0; i < PHONE_STATE_SLOTS; i++) {
+      MESSAGE_KEY_PhoneMobileData_Label,
+      MESSAGE_KEY_MusicPlaying_Label,
+      MESSAGE_KEY_MusicTitle_Label,
+      MESSAGE_KEY_MusicArtist_Label,
+      MESSAGE_KEY_MusicAlbum_Label,
+      MESSAGE_KEY_NotificationName_Label,
+      MESSAGE_KEY_NotificationBody_Label,
+      MESSAGE_KEY_NotificationApp_Label };
+    for (int i = 0; i < DISPLAY_PLUGIN_SLOTS; i++) {
       Tuple *pt = dict_find(iter, pct_keys[i]);
       Tuple *lt = dict_find(iter, label_keys[i]);
       if (pt && lt && lt->type == TUPLE_CSTRING) {
-        metrics_set_phone_state(i, tuple_signed_int(pt), lt->value->cstring);
+        metrics_set_display_plugin(i, tuple_signed_int(pt), lt->value->cstring);
       }
     }
   }
@@ -306,33 +286,6 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
       Tuple *tt = dict_find(iter, temp_keys[i]);
       if (tt) {
         metrics_set_plugin_temperature(i, tuple_signed_int(tt));
-      }
-    }
-  }
-
-  // Dedicated Music (0..3) and Notification (4..6) indicators
-  {
-    const uint32_t pct_keys[EXTRA_PLUGIN_SLOTS] = {
-      MESSAGE_KEY_MusicPlaying_Percent,
-      MESSAGE_KEY_MusicTitle_Percent,
-      MESSAGE_KEY_MusicArtist_Percent,
-      MESSAGE_KEY_MusicAlbum_Percent,
-      MESSAGE_KEY_NotificationName_Percent,
-      MESSAGE_KEY_NotificationBody_Percent,
-      MESSAGE_KEY_NotificationApp_Percent };
-    const uint32_t label_keys[EXTRA_PLUGIN_SLOTS] = {
-      MESSAGE_KEY_MusicPlaying_Label,
-      MESSAGE_KEY_MusicTitle_Label,
-      MESSAGE_KEY_MusicArtist_Label,
-      MESSAGE_KEY_MusicAlbum_Label,
-      MESSAGE_KEY_NotificationName_Label,
-      MESSAGE_KEY_NotificationBody_Label,
-      MESSAGE_KEY_NotificationApp_Label };
-    for (int i = 0; i < EXTRA_PLUGIN_SLOTS; i++) {
-      Tuple *pt = dict_find(iter, pct_keys[i]);
-      Tuple *lt = dict_find(iter, label_keys[i]);
-      if (pt && lt && lt->type == TUPLE_CSTRING) {
-        metrics_set_extra_plugin(i, tuple_signed_int(pt), lt->value->cstring);
       }
     }
   }

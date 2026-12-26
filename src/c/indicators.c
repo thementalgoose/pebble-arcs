@@ -6,16 +6,16 @@
 
 static Layer *s_layer;
 static Layer *s_bottom_layer;
-static char   s_text[QUADRANT_COUNT][8];
+static char   s_text[INDICATOR_ARC_COUNT][8];
 static char   s_bottom_text[64];
-static int    s_pct[QUADRANT_COUNT];
-static GColor s_color[QUADRANT_COUNT];
+static int    s_pct[INDICATOR_ARC_COUNT];
+static GColor s_color[INDICATOR_ARC_COUNT];
 static int    s_indicator_width = -1;
 
 // Sweep animation state: s_pct is what is drawn, s_target is where it ends up.
 #define ANIM_DURATION_MS 300
-static int        s_target[QUADRANT_COUNT];
-static int        s_from[QUADRANT_COUNT];
+static int        s_target[INDICATOR_ARC_COUNT];
+static int        s_from[INDICATOR_ARC_COUNT];
 static Animation *s_anim;
 static Animation *s_bottom_anim;
 
@@ -26,14 +26,14 @@ static bool animate_enabled(void) {
 }
 
 static void anim_update(Animation *anim, AnimationProgress progress) {
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
     s_pct[q] = s_from[q] + (s_target[q] - s_from[q]) * (int)progress / ANIMATION_NORMALIZED_MAX;
   }
   if (s_layer) layer_mark_dirty(s_layer);
 }
 
 static void anim_teardown(Animation *anim) {
-  for (int q = 0; q < QUADRANT_COUNT; q++) s_pct[q] = s_target[q];
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) s_pct[q] = s_target[q];
   s_anim = NULL;
   if (s_layer) layer_mark_dirty(s_layer);
 }
@@ -45,11 +45,11 @@ static const AnimationImplementation s_anim_impl = {
 
 static void start_sweep(void) {
   // Remember what is currently drawn: unscheduling snaps s_pct to the targets
-  int drawn[QUADRANT_COUNT];
-  for (int q = 0; q < QUADRANT_COUNT; q++) drawn[q] = s_pct[q];
+  int drawn[INDICATOR_ARC_COUNT];
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) drawn[q] = s_pct[q];
   if (s_anim) animation_unschedule(s_anim);
   bool any = false;
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
     s_from[q] = drawn[q];
     if (s_from[q] != s_target[q]) any = true;
   }
@@ -171,17 +171,17 @@ static GColor fade_color(GColor color) {
 
 #if PBL_ROUND
 // Returns a text rect positioned along the arc band for round displays.
-static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg, int hi_deg, Quadrant q) {
+static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg, int hi_deg, IndicatorSlot slot) {
   int span = hi_deg - lo_deg;
   int mid_deg = (lo_deg + hi_deg) / 2;
   int shift = (span * 20) / 100;
   int target_deg = mid_deg;
 
-  switch (q) {
-    case QUADRANT_NW: target_deg = mid_deg + shift; break;
-    case QUADRANT_NE: target_deg = mid_deg - shift; break;
-    case QUADRANT_SW: target_deg = mid_deg - shift; break;
-    case QUADRANT_SE: target_deg = mid_deg + shift; break;
+  switch (slot) {
+    case INDICATOR_1: target_deg = mid_deg + shift; break;
+    case INDICATOR_2: target_deg = mid_deg - shift; break;
+    case INDICATOR_3: target_deg = mid_deg - shift; break;
+    case INDICATOR_4: target_deg = mid_deg + shift; break;
     default: break;
   }
 
@@ -193,11 +193,11 @@ static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg
   int16_t text_ry = MAX(1, ry - inset - (TEXT_H / 2));
   int16_t x = center.x + (int16_t)(sin_lookup(angle) * (int32_t)text_rx / TRIG_MAX_RATIO);
   int16_t y = center.y - (int16_t)(cos_lookup(angle) * (int32_t)text_ry / TRIG_MAX_RATIO) - 3;
-  switch (q) {
-    case QUADRANT_NW: x += INNER_TEXT_PADDING; y += INNER_TEXT_PADDING; break;
-    case QUADRANT_NE: x -= INNER_TEXT_PADDING; y += INNER_TEXT_PADDING; break;
-    case QUADRANT_SW: x += INNER_TEXT_PADDING; y -= INNER_TEXT_PADDING; break;
-    case QUADRANT_SE: x -= INNER_TEXT_PADDING; y -= INNER_TEXT_PADDING; break;
+  switch (slot) {
+    case INDICATOR_1: x += INNER_TEXT_PADDING; y += INNER_TEXT_PADDING; break;
+    case INDICATOR_2: x -= INNER_TEXT_PADDING; y += INNER_TEXT_PADDING; break;
+    case INDICATOR_3: x += INNER_TEXT_PADDING; y -= INNER_TEXT_PADDING; break;
+    case INDICATOR_4: x -= INNER_TEXT_PADDING; y -= INNER_TEXT_PADDING; break;
     default: break;
   }
   return GRect(x - TEXT_W / 2, y - TEXT_H / 2, TEXT_W, TEXT_H);
@@ -286,105 +286,39 @@ static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, i
   }
 }
 
-static void draw_quadrant(GContext *ctx, GRect arc_rect, GRect bounds,
-                          GPoint center, int16_t rx, int16_t ry, Quadrant q) {
-  const char *text    = s_text[q];
-  int         percent = s_pct[q];
-  GColor      color   = s_color[q];
+static void draw_arc_indicator(GContext *ctx, GRect arc_rect, GRect bounds,
+                               GPoint center, int16_t rx, int16_t ry, IndicatorSlot slot) {
+  static const struct {
+    int            start_deg;
+    int            end_deg;
+    bool           reversed;
+    bool           right;
+    bool           bottom;
+    GTextAlignment align;
+  } k_arc_cfg[INDICATOR_ARC_COUNT] = {
+    [INDICATOR_1] = { ARC_NW_START, ARC_NW_END, false, false, false, GTextAlignmentLeft  },
+    [INDICATOR_2] = { ARC_NE_START, ARC_NE_END, true,  true,  false, GTextAlignmentRight },
+    [INDICATOR_3] = { ARC_SW_START, ARC_SW_END, true,  false, true,  GTextAlignmentLeft  },
+    [INDICATOR_4] = { ARC_SE_START, ARC_SE_END, false, true,  true,  GTextAlignmentRight },
+  };
 
-  switch (q) {
-    case QUADRANT_NW: {
-      int lo = MIN(ARC_NW_START, ARC_NW_END), hi = MAX(ARC_NW_START, ARC_NW_END);
-      draw_arc(
-        ctx, 
-        arc_rect, 
-        center,
-        rx,
-        ry,
-        lo,
-        hi, 
-        text, 
-        percent, 
-        color, 
-        /*reversed=*/false,
-        PBL_IF_ROUND_ELSE(
-          text_rect_for_arc(center, rx, ry, lo, hi, q),
-          GRect(EDGE_LEFT + INNER_TEXT_PADDING, EDGE_TOP + INDICATOR_Y_OFFSET + INNER_TEXT_PADDING, TEXT_W, TEXT_H)
-        ),
-        GTextAlignmentLeft
-      );
-      break;
-    }
-    case QUADRANT_NE: {
-      int lo = MIN(ARC_NE_START, ARC_NE_END), hi = MAX(ARC_NE_START, ARC_NE_END);
-      draw_arc(
-        ctx, 
-        arc_rect, 
-        center,
-        rx,
-        ry,
-        lo,
-        hi, 
-        text, 
-        percent, 
-        color, 
-        /*reversed=*/true,
-        PBL_IF_ROUND_ELSE(
-          text_rect_for_arc(center, rx, ry, lo, hi, q),
-          GRect(bounds.size.w - TEXT_W - EDGE_RIGHT - INNER_TEXT_PADDING, EDGE_TOP + INDICATOR_Y_OFFSET + INNER_TEXT_PADDING, TEXT_W, TEXT_H)
-        ),
-        GTextAlignmentRight
-      );
-      break;
-    }
-    case QUADRANT_SW: {
-      int lo = MIN(ARC_SW_START, ARC_SW_END), hi = MAX(ARC_SW_START, ARC_SW_END);
-      draw_arc(
-        ctx, 
-        arc_rect, 
-        center,
-        rx,
-        ry,
-        lo,
-        hi, 
-        text, 
-        percent, 
-        color, 
-        /*reversed=*/true,
-        PBL_IF_ROUND_ELSE(
-          text_rect_for_arc(center, rx, ry, lo, hi, q),
-          GRect(EDGE_LEFT + INNER_TEXT_PADDING, bounds.size.h - TEXT_H - EDGE_BOTTOM - INNER_TEXT_PADDING, TEXT_W, TEXT_H)
-        ),
-        GTextAlignmentLeft
-      );
-      break;
-    }
-    case QUADRANT_SE: {
-      int lo = MIN(ARC_SE_START, ARC_SE_END), hi = MAX(ARC_SE_START, ARC_SE_END);
-      draw_arc(
-        ctx, 
-        arc_rect, 
-        center,
-        rx,
-        ry,
-        lo,
-        hi, 
-        text, 
-        percent, 
-        color, 
-        /*reversed=*/false,
-        PBL_IF_ROUND_ELSE(
-          text_rect_for_arc(center, rx, ry, lo, hi, q),
-          GRect(bounds.size.w - TEXT_W - EDGE_RIGHT - INNER_TEXT_PADDING,
-                bounds.size.h - TEXT_H - EDGE_BOTTOM - INNER_TEXT_PADDING, TEXT_W, TEXT_H)
-        ),
-        GTextAlignmentRight
-      );
-      break;
-    }
-    default:
-      break;
-  }
+  int lo = MIN(k_arc_cfg[slot].start_deg, k_arc_cfg[slot].end_deg);
+  int hi = MAX(k_arc_cfg[slot].start_deg, k_arc_cfg[slot].end_deg);
+  GRect text_rect = PBL_IF_ROUND_ELSE(
+    text_rect_for_arc(center, rx, ry, lo, hi, slot),
+    GRect(
+      k_arc_cfg[slot].right
+        ? bounds.size.w - TEXT_W - EDGE_RIGHT - INNER_TEXT_PADDING
+        : EDGE_LEFT + INNER_TEXT_PADDING,
+      k_arc_cfg[slot].bottom
+        ? bounds.size.h - TEXT_H - EDGE_BOTTOM - INNER_TEXT_PADDING
+        : EDGE_TOP + INDICATOR_Y_OFFSET + INNER_TEXT_PADDING,
+      TEXT_W, TEXT_H
+    )
+  );
+  draw_arc(ctx, arc_rect, center, rx, ry, lo, hi,
+           s_text[slot], s_pct[slot], s_color[slot],
+           k_arc_cfg[slot].reversed, text_rect, k_arc_cfg[slot].align);
 }
 
 static void layer_update_proc(Layer *layer, GContext *ctx) {
@@ -402,8 +336,8 @@ static void layer_update_proc(Layer *layer, GContext *ctx) {
   GPoint  arc_ctr  = GPoint(center.x, top_y + ry);
   GRect   arc_rect = GRect(center.x - rx, top_y, rx * 2, bottom_y - top_y);
 
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
-    draw_quadrant(ctx, arc_rect, bounds, arc_ctr, rx, ry, (Quadrant)q);
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
+    draw_arc_indicator(ctx, arc_rect, bounds, arc_ctr, rx, ry, (IndicatorSlot)q);
   }
 
   // Right triangle: Quiet time indicator (when quiet time is active and enabled)
@@ -455,23 +389,24 @@ static void layer_update_proc(Layer *layer, GContext *ctx) {
 // Public API
 // ---------------------------------------------------------------------------
 
-void indicators_set(Quadrant q, const char *label, int percent, GColor color) {
-  char new_text[sizeof(s_text[q])];
+void indicators_set(IndicatorSlot slot, const char *label, int percent, GColor color) {
+  if (slot >= INDICATOR_ARC_COUNT) return;
+  char new_text[sizeof(s_text[slot])];
   snprintf(new_text, sizeof(new_text), "%s", label);
   int new_pct = CLAMP(percent, 0, 100);
   GColor new_color = color;
 
-  bool changed = (strcmp(s_text[q], new_text) != 0) || (s_target[q] != new_pct) || (s_color[q].argb != new_color.argb);
+  bool changed = (strcmp(s_text[slot], new_text) != 0) || (s_target[slot] != new_pct) || (s_color[slot].argb != new_color.argb);
   if (changed) {
-    bool pct_changed = s_target[q] != new_pct;
-    snprintf(s_text[q], sizeof(s_text[q]), "%s", new_text);
-    s_target[q] = new_pct;
-    s_color[q] = new_color;
+    bool pct_changed = s_target[slot] != new_pct;
+    snprintf(s_text[slot], sizeof(s_text[slot]), "%s", new_text);
+    s_target[slot] = new_pct;
+    s_color[slot] = new_color;
     if (pct_changed && s_layer && animate_enabled()) {
       start_sweep();
     } else {
       if (s_anim) animation_unschedule(s_anim);
-      s_pct[q] = new_pct;
+      s_pct[slot] = new_pct;
       if (s_layer) layer_mark_dirty(s_layer);
     }
   }
@@ -545,7 +480,7 @@ void indicators_bottom_resize(GRect unobstructed_bounds, bool visible, bool anim
 
 void indicators_layer_create(Layer *root) {
   GRect bounds = layer_get_unobstructed_bounds(root);
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
     s_text[q][0] = '\0';
     s_pct[q]     = 0;
     s_target[q]  = 0;

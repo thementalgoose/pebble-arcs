@@ -10,14 +10,11 @@ static int s_phone_battery = -1;
 static int  s_comp_pct[COMPLICATION_SLOTS + 1];
 static char s_comp_label[COMPLICATION_SLOTS + 1][64];
 
-static int  s_phone_state_pct[PHONE_STATE_SLOTS];
-static char s_phone_state_label[PHONE_STATE_SLOTS][64];
+static int  s_display_plugin_pct[DISPLAY_PLUGIN_SLOTS];
+static char s_display_plugin_label[DISPLAY_PLUGIN_SLOTS][64];
 
 static int  s_plugin_temp[PLUGIN_TEMP_SLOTS];
 static bool s_plugin_temp_valid[PLUGIN_TEMP_SLOTS];
-
-static int  s_extra_plugin_pct[EXTRA_PLUGIN_SLOTS];
-static char s_extra_plugin_label[EXTRA_PLUGIN_SLOTS][64];
 
 static void set_display_slot(int *pct_out, char *label_out, size_t label_sz,
                              uint32_t pct_key, uint32_t label_key,
@@ -41,12 +38,12 @@ void metrics_set_complication(int slot, int percent, const char *label) {
                    percent, label);
 }
 
-void metrics_set_phone_state(int idx, int percent, const char *label) {
-  if (idx < 0 || idx >= PHONE_STATE_SLOTS) return;
-  set_display_slot(&s_phone_state_pct[idx], s_phone_state_label[idx],
-                   sizeof(s_phone_state_label[idx]),
-                   PERSIST_KEY_PHONE_STATE_PCT_BASE + idx,
-                   PERSIST_KEY_PHONE_STATE_LABEL_BASE + idx,
+void metrics_set_display_plugin(int idx, int percent, const char *label) {
+  if (idx < 0 || idx >= DISPLAY_PLUGIN_SLOTS) return;
+  set_display_slot(&s_display_plugin_pct[idx], s_display_plugin_label[idx],
+                   sizeof(s_display_plugin_label[idx]),
+                   PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE + idx,
+                   PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE + idx,
                    percent, label);
 }
 
@@ -57,15 +54,6 @@ void metrics_set_plugin_temperature(int idx, int temp_c) {
   s_plugin_temp_valid[idx] = valid;
   s_plugin_temp[idx] = valid ? temp_c : PLUGIN_TEMP_UNAVAILABLE;
   persist_write_int(PERSIST_KEY_PLUGIN_TEMP_BASE + idx, s_plugin_temp[idx]);
-}
-
-void metrics_set_extra_plugin(int idx, int percent, const char *label) {
-  if (idx < 0 || idx >= EXTRA_PLUGIN_SLOTS) return;
-  set_display_slot(&s_extra_plugin_pct[idx], s_extra_plugin_label[idx],
-                   sizeof(s_extra_plugin_label[idx]),
-                   PERSIST_KEY_EXTRA_PLUGIN_PCT_BASE + idx,
-                   PERSIST_KEY_EXTRA_PLUGIN_LABEL_BASE + idx,
-                   percent, label);
 }
 
 void metrics_set_phone_battery(int percent) {
@@ -98,11 +86,11 @@ void metrics_restore_cached_values(void) {
                          PERSIST_KEY_COMPLICATION_PCT_BASE + s,
                          PERSIST_KEY_COMPLICATION_LABEL_BASE + s);
   }
-  for (int i = 0; i < PHONE_STATE_SLOTS; i++) {
-    restore_display_slot(&s_phone_state_pct[i], s_phone_state_label[i],
-                         sizeof(s_phone_state_label[i]),
-                         PERSIST_KEY_PHONE_STATE_PCT_BASE + i,
-                         PERSIST_KEY_PHONE_STATE_LABEL_BASE + i);
+  for (int i = 0; i < DISPLAY_PLUGIN_SLOTS; i++) {
+    restore_display_slot(&s_display_plugin_pct[i], s_display_plugin_label[i],
+                         sizeof(s_display_plugin_label[i]),
+                         PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE + i,
+                         PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE + i);
   }
   for (int i = 0; i < PLUGIN_TEMP_SLOTS; i++) {
     s_plugin_temp_valid[i] = false;
@@ -114,12 +102,6 @@ void metrics_restore_cached_values(void) {
         s_plugin_temp_valid[i] = true;
       }
     }
-  }
-  for (int i = 0; i < EXTRA_PLUGIN_SLOTS; i++) {
-    restore_display_slot(&s_extra_plugin_pct[i], s_extra_plugin_label[i],
-                         sizeof(s_extra_plugin_label[i]),
-                         PERSIST_KEY_EXTRA_PLUGIN_PCT_BASE + i,
-                         PERSIST_KEY_EXTRA_PLUGIN_LABEL_BASE + i);
   }
   if (persist_exists(PERSIST_KEY_CACHED_PHONE_BATTERY)) {
     int stored = persist_read_int(PERSIST_KEY_CACHED_PHONE_BATTERY);
@@ -157,6 +139,20 @@ static int percent_in_range(int value, int min_val, int max_val) {
   int range = max_val - min_val;
   if (range <= 0) return 0;
   return CLAMP((value - min_val) * 100 / range, 0, 100);
+}
+
+static void fetch_display_slot(MetricResult *r, int pct, const char *label, int min_val, int max_val) {
+  if (label[0] != '\0') {
+    snprintf(r->label, sizeof(r->label), "%s", label);
+  }
+  r->percent = (pct >= 0) ? percent_in_range(pct, min_val, max_val) : 0;
+}
+
+static int display_plugin_index(MetricOption option) {
+  if (option >= METRIC_PHONE_CELL && option <= METRIC_PHONE_MOBILE_DATA) {
+    return (int)option - METRIC_PHONE_CELL;
+  }
+  return 3 + ((int)option - METRIC_MUSIC_PLAYING);
 }
 
 static void format_temperature(MetricResult *r, int temp_c, int min_val, int max_val) {
@@ -222,24 +218,12 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
     case METRIC_COMPLICATION_4:
     case METRIC_COMPLICATION_5: {
       int slot = (int)option - METRIC_COMPLICATION_1 + 1;
-      // Before the first value arrives the label stays "-" with an empty arc
-      if (s_comp_label[slot][0] != '\0') {
-        snprintf(r.label, sizeof(r.label), "%s", s_comp_label[slot]);
-      }
-      r.percent = (s_comp_pct[slot] >= 0) ? percent_in_range(s_comp_pct[slot], min_val, max_val) : 0;
+      fetch_display_slot(&r, s_comp_pct[slot], s_comp_label[slot], min_val, max_val);
       break;
     }
     case METRIC_PHONE_CELL:
     case METRIC_PHONE_WIFI:
-    case METRIC_PHONE_MOBILE_DATA: {
-      int idx = (int)option - METRIC_PHONE_CELL;
-      if (s_phone_state_label[idx][0] != '\0') {
-        snprintf(r.label, sizeof(r.label), "%s", s_phone_state_label[idx]);
-      }
-      r.percent = (s_phone_state_pct[idx] >= 0)
-        ? percent_in_range(s_phone_state_pct[idx], min_val, max_val) : 0;
-      break;
-    }
+    case METRIC_PHONE_MOBILE_DATA:
     case METRIC_MUSIC_PLAYING:
     case METRIC_MUSIC_TITLE:
     case METRIC_MUSIC_ARTIST:
@@ -247,12 +231,8 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
     case METRIC_NOTIF_NAME:
     case METRIC_NOTIF_BODY:
     case METRIC_NOTIF_APP: {
-      int idx = (int)option - METRIC_MUSIC_PLAYING;
-      if (s_extra_plugin_label[idx][0] != '\0') {
-        snprintf(r.label, sizeof(r.label), "%s", s_extra_plugin_label[idx]);
-      }
-      r.percent = (s_extra_plugin_pct[idx] >= 0)
-        ? percent_in_range(s_extra_plugin_pct[idx], min_val, max_val) : 0;
+      int idx = display_plugin_index(option);
+      fetch_display_slot(&r, s_display_plugin_pct[idx], s_display_plugin_label[idx], min_val, max_val);
       break;
     }
     case METRIC_HEART_RATE: {

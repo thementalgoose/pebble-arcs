@@ -184,11 +184,9 @@ enum {
   PERSIST_KEY_CACHED_WEATHER_TEMP     = 0xFEF1,
   PERSIST_KEY_CACHED_WEATHER_COND     = 0xFEF2,
   PERSIST_KEY_CACHED_PHONE_BATTERY    = 0xFEF3,
-  PERSIST_KEY_COMPLICATION_PCT_BASE   = 0xFF00, // + slot (1..5 -> 0xFF01..0xFF05)
-  PERSIST_KEY_COMPLICATION_LABEL_BASE = 0xFF10, // + slot (1..5 -> 0xFF11..0xFF15)
-  PERSIST_KEY_PHONE_STATE_PCT_BASE    = 0xFF20, // + idx (0..2 -> Cell, Wifi, Mobile Data)
-  PERSIST_KEY_PHONE_STATE_LABEL_BASE  = 0xFF30, // + idx (0..2)
-  PERSIST_KEY_PLUGIN_TEMP_BASE        = 0xFF40, // + idx (0..4 -> Temp, FeelsLike, High, Low, Hourly)
-  PERSIST_KEY_EXTRA_PLUGIN_PCT_BASE   = 0xFF50, // + idx (0..6 -> Music 0..3, Notification 4..6)
-  PERSIST_KEY_EXTRA_PLUGIN_LABEL_BASE = 0xFF60, // + idx (0..6)
+  PERSIST_KEY_COMPLICATION_PCT_BASE     = 0xFF00, // + slot (1..5 -> 0xFF01..0xFF05)
+  PERSIST_KEY_COMPLICATION_LABEL_BASE   = 0xFF10, // + slot (1..5 -> 0xFF11..0xFF15)
+  PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE   = 0xFF20, // + idx (0..9 -> Phone 0..2, Music 3..6, Notif 7..9)
+  PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE = 0xFF30, // + idx (0..9)
+  PERSIST_KEY_PLUGIN_TEMP_BASE          = 0xFF40, // + idx (0..4 -> Temp, FeelsLike, High, Low, Hourly)
 };

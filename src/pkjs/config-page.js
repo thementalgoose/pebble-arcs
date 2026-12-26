@@ -88,7 +88,7 @@ var SCRIPT = [
   'function closeSheet(){ov.className="ov";document.body.classList.remove("lock")}',
   'function renderSections(secs,key,useStatus,onPick){',
   ' var rows=[];secs.forEach(function(s){if(s.title){var h=document.createElement("div");h.className="sec";h.textContent=s.title;sb.appendChild(h)}',
-  '  s.options.forEach(function(o){var st=(useStatus&&D.status[o.value])||{},off=st.enabled===false;',
+  '  s.options.forEach(function(o){if(o.hidden)return;var st=(useStatus&&D.status[o.value])||{},off=st.enabled===false;',
   '   var r=document.createElement("div");r.className="opt"+(S[key]===o.value?" on":"")+(off?" off":"");',
   '   var t=document.createElement("div");t.className="ot";var l=document.createElement("span");l.textContent=o.label;t.appendChild(l);',
   '   if(st.detail){var d=document.createElement("small");d.textContent=st.detail;t.appendChild(d)}',
@@ -120,12 +120,13 @@ var SCRIPT = [
   ' var inp=document.createElement("input");inp.type="number";inp.inputMode="numeric";',
   ' inp.oninput=function(){var v=parseInt(inp.value,10);if(!isNaN(v))onChange(v)};',
   ' row.appendChild(lb);row.appendChild(inp);sb.appendChild(row);return inp}',
-  'function openQuadSheet(q,title){sb.innerHTML="";var ch=document.createElement("div");ch.className="sec";ch.textContent="Colour";sb.appendChild(ch);',
-  ' var g=document.createElement("div");g.className="grid";var ckey=q+"_Colour",okey=q+"_Option",minKey=q+"_Min",maxKey=q+"_Max";',
-  ' function syncGrid(){var cur=String(S[ckey]).toLowerCase();Array.prototype.forEach.call(g.children,function(b){b.className="c"+(b.dataset.c.toLowerCase()===cur?" on":"")})}',
-  ' D.palette.forEach(function(c){var b=document.createElement("div");b.className="c";b.style.background="#"+c;b.dataset.c=c;',
-  '  b.onclick=function(){S[ckey]=c;syncGrid();paint()};g.appendChild(b)});',
-  ' syncGrid();sb.appendChild(g);',
+  'function openIndicatorSheet(ind){sb.innerHTML="";var q=ind.id,okey=q+"_Option",minKey=q+"_Min",maxKey=q+"_Max";',
+  ' if(ind.hasColor){var ch=document.createElement("div");ch.className="sec";ch.textContent="Colour";sb.appendChild(ch);',
+  '  var g=document.createElement("div");g.className="grid";var ckey=q+"_Colour";',
+  '  function syncGrid(){var cur=String(S[ckey]).toLowerCase();Array.prototype.forEach.call(g.children,function(b){b.className="c"+(b.dataset.c.toLowerCase()===cur?" on":"")})}',
+  '  D.palette.forEach(function(c){var b=document.createElement("div");b.className="c";b.style.background="#"+c;b.dataset.c=c;',
+  '   b.onclick=function(){S[ckey]=c;syncGrid();paint()};g.appendChild(b)});',
+  '  syncGrid();sb.appendChild(g)}',
   ' var bh=document.createElement("div");bh.className="sec";bh.textContent="Bounds";sb.appendChild(bh);',
   ' var minInp=makeBoundRow("Minimum",function(v){S[minKey]=v});',
   ' var maxInp=makeBoundRow("Maximum",function(v){S[maxKey]=v});',
@@ -135,21 +136,19 @@ var SCRIPT = [
   '  minInp.value=S[minKey];maxInp.value=S[maxKey];',
   '  minInp.disabled=!b.editable;maxInp.disabled=!b.editable}',
   ' syncBounds();',
-  ' var secs=(q==="Bottom")?[{title:"",options:[{label:"Unset",value:-1}]}].concat(D.sections):D.sections;',
-  ' renderSections(secs,okey,true,function(o,prev){if(o.value!==prev){var b=boundCfg(o.value);S[minKey]=b.min;S[maxKey]=b.max}syncBounds();paint()});showSheet(title)}',
+  ' var secs=ind.allowUnset?[{title:"",options:[{label:"Unset",value:-1}]}].concat(D.sections):D.sections;',
+  ' renderSections(secs,okey,true,function(o,prev){if(o.value!==prev){var b=boundCfg(o.value);S[minKey]=b.min;S[maxKey]=b.max}syncBounds();paint()});showSheet(ind.label)}',
   '$("sheetClose").onclick=closeSheet;',
   'ov.onclick=function(e){if(e.target===ov)closeSheet()};',
   'document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet()});',
-  'D.quads.forEach(function(q,i){var key=q+"_Option";S[key]=parseInt(S[key],10);$(q+"_card").onclick=function(){openQuadSheet(q,D.quadNames[i])}});',
-  'S.Bottom_Option=parseInt(S.Bottom_Option,10);if(isNaN(S.Bottom_Option))S.Bottom_Option=-1;',
-  '$("Bottom_card").onclick=function(){openQuadSheet("Bottom","Bottom Indicator")};',
+  'D.indicators.forEach(function(ind){var key=ind.id+"_Option";S[key]=parseInt(S[key],10);if(isNaN(S[key]))S[key]=ind.allowUnset?-1:0;',
+  ' $(ind.id+"_card").onclick=function(){openIndicatorSheet(ind)}});',
   'S.WeatherUpdateInterval=parseInt(S.WeatherUpdateInterval,10);$("WeatherUpdateInterval_pick").textContent=label(D.intervalSections,S.WeatherUpdateInterval);$("WeatherUpdateInterval_pick").onclick=function(){openSheet("Update interval","WeatherUpdateInterval","WeatherUpdateInterval_pick",D.intervalSections,false)};',
   'var w=$("IndicatorWidth"),wv=$("IndicatorWidthVal");w.value=S.IndicatorWidth;wv.textContent=w.value;',
   'w.oninput=function(){S.IndicatorWidth=parseInt(w.value,10);wv.textContent=w.value;paint()};',
   'function paint(){var sw=String(Math.max(2,Math.min(8,Math.round((parseInt(S.IndicatorWidth,10)||5)*0.6))));',
-  ' D.quads.forEach(function(q){$(q+"_val").textContent=label(D.sections,S[q+"_Option"]);',
-  '  var arc=$(q+"_arc");arc.setAttribute("stroke","#"+S[q+"_Colour"]);arc.setAttribute("stroke-width",sw)});',
-  ' $("Bottom_val").textContent=label(D.sections,S.Bottom_Option)}',
+  ' D.indicators.forEach(function(ind){$(ind.id+"_val").textContent=label(D.sections,S[ind.id+"_Option"]);',
+  '  if(ind.hasColor){var arc=$(ind.id+"_arc");arc.setAttribute("stroke","#"+S[ind.id+"_Colour"]);arc.setAttribute("stroke-width",sw)}})}',
   'paint();apply();',
   '$("save").onclick=function(){document.location="pebblejs://close#"+encodeURIComponent(JSON.stringify(S))};'
 ].join('\n');
@@ -169,10 +168,6 @@ var TOGGLES = [
   ['DOT_BATTERY_INDICATOR', 'Battery dots'],
   ['WeatherUseCelsius', 'Use Celsius']
 ];
-var QUADS = [
-  ['TopLeft', 'Top Left', 'tl'], ['TopRight', 'Top Right', 'tr'],
-  ['BottomLeft', 'Bottom Left', 'bl'], ['BottomRight', 'Bottom Right', 'br']
-];
 function toggleRow(id) {
   var label = TOGGLES.filter(function(t) { return t[0] === id; })[0][1];
   return `
@@ -190,36 +185,38 @@ function build(settings, pluginStatus) {
     palette = ['000000', 'FFFFFF'];
   }
 
+  var arcIndicators = cfg.indicators.filter(function(ind) { return ind.hasColor; });
+  var bottomInd = cfg.indicators.filter(function(ind) { return !ind.hasColor; })[0];
+
   var quadHtml = `
     <div class="qgrid">
-      ${QUADS.map(function(q) {
+      ${arcIndicators.map(function(ind) {
         return `
-      <button type="button" class="qcard ${q[2]}" id="${q[0]}_card">
+      <button type="button" class="qcard ${ind.cardClass}" id="${ind.id}_card">
         <svg class="arc" viewBox="0 0 36 36" aria-hidden="true">
           <path d="M6 30A24 24 0 0 1 30 6" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
-          <path id="${q[0]}_arc" d="M6 30A24 24 0 0 1 30 6" fill="none" stroke-width="5" stroke-linecap="round"/>
+          <path id="${ind.id}_arc" d="M6 30A24 24 0 0 1 30 6" fill="none" stroke-width="5" stroke-linecap="round"/>
         </svg>
         <div class="qi">
-          <span class="qn">${q[1]}</span>
-          <span class="ql" id="${q[0]}_val"></span>
+          <span class="qn">${ind.label}</span>
+          <span class="ql" id="${ind.id}_val"></span>
         </div>
       </button>`;
       }).join('')}
     </div>
-    <button type="button" class="bcard" id="Bottom_card">
-      <span class="qn">Bottom</span>
-      <span class="ql" id="Bottom_val"></span>
+    <button type="button" class="bcard" id="${bottomInd.id}_card">
+      <span class="qn">${bottomInd.label}</span>
+      <span class="ql" id="${bottomInd.id}_val"></span>
     </button>`;
 
   var data = {
     settings: settings,
     toggles: TOGGLES.map(function(t) { return t[0]; }),
-    quads: QUADS.map(function(q) { return q[0]; }),
+    indicators: cfg.indicators,
     palette: palette,
     status: pluginStatus || {},
     bounds: cfg.indicatorBounds,
     complicationBounds: cfg.complicationBounds,
-    quadNames: QUADS.map(function(q) { return q[1]; }),
     sections: [
       { title: 'Indicators', options: cfg.indicatorOptions },
       { title: 'Plugin Data', options: cfg.pluginOptions }

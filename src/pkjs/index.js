@@ -3,6 +3,9 @@ var configPage = require('./config-page');
 
 var STORAGE_KEY = 'arcs-settings';
 
+var INDICATOR_KEYS = cfg.indicators.map(function(ind) { return ind.id; });
+var ARC_KEYS = cfg.indicators.filter(function(ind) { return ind.hasColor; }).map(function(ind) { return ind.id; });
+
 function loadSettings() {
   var saved = {};
   try {
@@ -14,7 +17,7 @@ function loadSettings() {
     s[k] = (saved[k] !== undefined && saved[k] !== null) ? saved[k] : cfg.defaults[k];
   }
   // Clay stored colours as ints/hex strings; normalise to 6-digit hex
-  ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight', 'Bottom'].forEach(function(q) {
+  INDICATOR_KEYS.forEach(function(q) {
     var c = s[q + '_Colour'];
     if (typeof c === 'number') c = ('000000' + c.toString(16)).slice(-6);
     s[q + '_Colour'] = String(c).replace('#', '');
@@ -33,15 +36,15 @@ function toWire(s) {
    'STANDALONE_BATTERY_INDICATOR', 'DOT_BATTERY_INDICATOR'].forEach(function(k) {
     m[k] = s[k] ? 1 : 0;
   });
-  ['IndicatorWidth', 'WeatherUpdateInterval', 'TopLeft_Option', 'TopRight_Option',
-   'BottomLeft_Option', 'BottomRight_Option', 'Bottom_Option',
-   'TopLeft_Min', 'TopLeft_Max', 'TopRight_Min', 'TopRight_Max',
-   'BottomLeft_Min', 'BottomLeft_Max', 'BottomRight_Min', 'BottomRight_Max',
-   'Bottom_Min', 'Bottom_Max'].forEach(function(k) {
+  var intKeys = ['IndicatorWidth', 'WeatherUpdateInterval'];
+  INDICATOR_KEYS.forEach(function(q) {
+    intKeys.push(q + '_Option', q + '_Min', q + '_Max');
+  });
+  intKeys.forEach(function(k) {
     m[k] = parseInt(s[k], 10);
   });
-  ['TopLeft_Colour', 'TopRight_Colour', 'BottomLeft_Colour', 'BottomRight_Colour', 'Bottom_Colour'].forEach(function(k) {
-    m[k] = parseInt(s[k], 16);
+  ARC_KEYS.forEach(function(q) {
+    m[q + '_Colour'] = parseInt(s[q + '_Colour'], 16);
   });
   return m;
 }
@@ -52,8 +55,6 @@ function toWire(s) {
 
 var comps = require('./complications');
 
-var QUADRANT_KEYS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight', 'Bottom'];
-var OPTION_PHONE_BATTERY = 11;
 var OPTION_COMPLICATION_BASE = 11;   // slot n has option value 11 + n
 var SLOT_COUNT = 5;
 var TEMP_UNAVAILABLE = -999;
@@ -281,7 +282,7 @@ function syncDedicatedGroup(group, used, bottomOpt) {
 
 function syncPluginSubscriptions(settings) {
   var used = {};
-  QUADRANT_KEYS.forEach(function(q) { used[parseInt(settings[q + '_Option'], 10)] = true; });
+  INDICATOR_KEYS.forEach(function(q) { used[parseInt(settings[q + '_Option'], 10)] = true; });
 
   if (!pluginsSupported()) {
     console.log('Plugins not supported by this Pebble app');

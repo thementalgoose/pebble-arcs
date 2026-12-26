@@ -47,18 +47,14 @@ typedef struct {
 // Update the phone battery level (0-100, or negative when unavailable).
 void metrics_set_phone_battery(int percent);
 
-#define PHONE_STATE_SLOTS 3
-// Store a dedicated phone_state indicator (idx 0=Cell, 1=Wifi, 2=Mobile Data).
-void metrics_set_phone_state(int idx, int percent, const char *label);
+#define DISPLAY_PLUGIN_SLOTS 10
+// Store a dedicated display-type plugin (0..2: Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification).
+void metrics_set_display_plugin(int idx, int percent, const char *label);
 
 #define PLUGIN_TEMP_SLOTS 5
 #define PLUGIN_TEMP_UNAVAILABLE (-999)
 // Store a dedicated weather/location temperature in °C (idx 0..4), or <= PLUGIN_TEMP_UNAVAILABLE.
 void metrics_set_plugin_temperature(int idx, int temp_c);
-
-#define EXTRA_PLUGIN_SLOTS 7
-// Store dedicated Music (0..3) and Notification (4..6) indicators.
-void metrics_set_extra_plugin(int idx, int percent, const char *label);
 
 #define COMPLICATION_SLOTS 5
 // Complication percent: 0-100, or COMPLICATION_UNSUPPORTED / COMPLICATION_NO_PERMISSION.

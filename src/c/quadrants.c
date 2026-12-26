@@ -4,46 +4,21 @@
 #include "indicators.h"
 #include "constants.h"
 
-// ---------------------------------------------------------------------------
-// Persist key lookup (MESSAGE_KEY_* are extern consts, not compile-time constants)
-// ---------------------------------------------------------------------------
-static uint32_t option_key_for(Quadrant q) {
-  switch (q) {
-    case QUADRANT_NW: return MESSAGE_KEY_TopLeft_Option;
-    case QUADRANT_NE: return MESSAGE_KEY_TopRight_Option;
-    case QUADRANT_SW: return MESSAGE_KEY_BottomLeft_Option;
-    case QUADRANT_SE: return MESSAGE_KEY_BottomRight_Option;
-    default:          return 0;
-  }
-}
+typedef struct {
+  uint32_t opt_key;
+  uint32_t col_key;
+  uint32_t min_key;
+  uint32_t max_key;
+  int      def_opt;
+} SlotKeys;
 
-static uint32_t colour_key_for(Quadrant q) {
-  switch (q) {
-    case QUADRANT_NW: return MESSAGE_KEY_TopLeft_Colour;
-    case QUADRANT_NE: return MESSAGE_KEY_TopRight_Colour;
-    case QUADRANT_SW: return MESSAGE_KEY_BottomLeft_Colour;
-    case QUADRANT_SE: return MESSAGE_KEY_BottomRight_Colour;
-    default:          return 0;
-  }
-}
-
-static uint32_t min_key_for(Quadrant q) {
-  switch (q) {
-    case QUADRANT_NW: return MESSAGE_KEY_TopLeft_Min;
-    case QUADRANT_NE: return MESSAGE_KEY_TopRight_Min;
-    case QUADRANT_SW: return MESSAGE_KEY_BottomLeft_Min;
-    case QUADRANT_SE: return MESSAGE_KEY_BottomRight_Min;
-    default:          return 0;
-  }
-}
-
-static uint32_t max_key_for(Quadrant q) {
-  switch (q) {
-    case QUADRANT_NW: return MESSAGE_KEY_TopLeft_Max;
-    case QUADRANT_NE: return MESSAGE_KEY_TopRight_Max;
-    case QUADRANT_SW: return MESSAGE_KEY_BottomLeft_Max;
-    case QUADRANT_SE: return MESSAGE_KEY_BottomRight_Max;
-    default:          return 0;
+static SlotKeys slot_keys_for(IndicatorSlot slot) {
+  switch (slot) {
+    case INDICATOR_1: return (SlotKeys){ MESSAGE_KEY_TopLeft_Option,     MESSAGE_KEY_TopLeft_Colour,     MESSAGE_KEY_TopLeft_Min,     MESSAGE_KEY_TopLeft_Max,     METRIC_DAY };
+    case INDICATOR_2: return (SlotKeys){ MESSAGE_KEY_TopRight_Option,    MESSAGE_KEY_TopRight_Colour,    MESSAGE_KEY_TopRight_Min,    MESSAGE_KEY_TopRight_Max,    METRIC_WEEKDAY };
+    case INDICATOR_3: return (SlotKeys){ MESSAGE_KEY_BottomLeft_Option,  MESSAGE_KEY_BottomLeft_Colour,  MESSAGE_KEY_BottomLeft_Min,  MESSAGE_KEY_BottomLeft_Max,  METRIC_BATTERY };
+    case INDICATOR_4: return (SlotKeys){ MESSAGE_KEY_BottomRight_Option, MESSAGE_KEY_BottomRight_Colour, MESSAGE_KEY_BottomRight_Min, MESSAGE_KEY_BottomRight_Max, METRIC_WEEK };
+    default:          return (SlotKeys){ MESSAGE_KEY_Bottom_Option,      0,                              MESSAGE_KEY_Bottom_Min,      MESSAGE_KEY_Bottom_Max,      METRIC_NONE };
   }
 }
 
@@ -69,89 +44,51 @@ static void default_bounds_for(int option, int *min_out, int *max_out) {
   }
 }
 
-// Default options per quadrant — must match DEFAULT_* values in config.js
-static const int k_default_options[QUADRANT_COUNT] = {
-  [QUADRANT_NW] = METRIC_DAY,
-  [QUADRANT_NE] = METRIC_WEEKDAY,
-  [QUADRANT_SW] = METRIC_BATTERY,
-  [QUADRANT_SE] = METRIC_WEEK,
-};
-
-static int    s_options[QUADRANT_COUNT];
-static GColor s_colors[QUADRANT_COUNT];
-static int    s_min[QUADRANT_COUNT];
-static int    s_max[QUADRANT_COUNT];
-
-static int    s_bottom_option = METRIC_NONE;
-static GColor s_bottom_color;
-static int    s_bottom_min = 0;
-static int    s_bottom_max = 100;
+static int    s_options[INDICATOR_COUNT];
+static GColor s_colors[INDICATOR_ARC_COUNT];
+static int    s_min[INDICATOR_COUNT];
+static int    s_max[INDICATOR_COUNT];
 static bool   s_bottom_visible = false;
 
-// ---------------------------------------------------------------------------
-// Internal
-// ---------------------------------------------------------------------------
-
-static void render_quadrant(Quadrant q) {
-  MetricResult r     = metrics_fetch((MetricOption)s_options[q], s_min[q], s_max[q]);
-  GColor       color = s_colors[q];
-  indicators_set(q, r.label, r.percent, color);
+static bool is_valid_option(IndicatorSlot slot, int option) {
+  if (slot == INDICATOR_5 && option == METRIC_NONE) return true;
+  return option >= METRIC_WEEK && option <= METRIC_OPTION_MAX;
 }
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
 void quadrants_load(void) {
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
-    uint32_t opt_key = option_key_for((Quadrant)q);
-    int option = persist_exists(opt_key) ? persist_read_int(opt_key) : k_default_options[q];
-    // Reject stale values outside the valid option range (e.g. from a previous key layout)
-    s_options[q] = (option >= METRIC_WEEK && option <= METRIC_OPTION_MAX)
-      ? option : k_default_options[q];
+  const GColor k_default_colors[INDICATOR_ARC_COUNT] = {
+    [INDICATOR_1] = DEFAULT_ARC_COLOR_NW,
+    [INDICATOR_2] = DEFAULT_ARC_COLOR_NE,
+    [INDICATOR_3] = DEFAULT_ARC_COLOR_SW,
+    [INDICATOR_4] = DEFAULT_ARC_COLOR_SE,
+  };
+
+  for (int i = 0; i < INDICATOR_COUNT; i++) {
+    IndicatorSlot slot = (IndicatorSlot)i;
+    SlotKeys keys = slot_keys_for(slot);
+    int opt = persist_exists(keys.opt_key) ? persist_read_int(keys.opt_key) : keys.def_opt;
+    s_options[i] = is_valid_option(slot, opt) ? opt : keys.def_opt;
 
     int def_min, def_max;
-    default_bounds_for(s_options[q], &def_min, &def_max);
-    uint32_t min_key = min_key_for((Quadrant)q);
-    uint32_t max_key = max_key_for((Quadrant)q);
-    s_min[q] = persist_exists(min_key) ? persist_read_int(min_key) : def_min;
-    s_max[q] = persist_exists(max_key) ? persist_read_int(max_key) : def_max;
+    default_bounds_for(s_options[i], &def_min, &def_max);
+    s_min[i] = persist_exists(keys.min_key) ? persist_read_int(keys.min_key) : def_min;
+    s_max[i] = persist_exists(keys.max_key) ? persist_read_int(keys.max_key) : def_max;
 
-    uint32_t col_key = colour_key_for((Quadrant)q);
-    if (persist_exists(col_key)) {
-      s_colors[q] = (GColor){ .argb = (uint8_t)persist_read_int(col_key) };
-    } else {
-      const GColor k_default_colors[QUADRANT_COUNT] = {
-        [QUADRANT_NW] = DEFAULT_ARC_COLOR_NW,
-        [QUADRANT_NE] = DEFAULT_ARC_COLOR_NE,
-        [QUADRANT_SW] = DEFAULT_ARC_COLOR_SW,
-        [QUADRANT_SE] = DEFAULT_ARC_COLOR_SE,
-      };
-      s_colors[q] = k_default_colors[q];
+    if (i < INDICATOR_ARC_COUNT) {
+      s_colors[i] = persist_exists(keys.col_key)
+        ? (GColor){ .argb = (uint8_t)persist_read_int(keys.col_key) }
+        : k_default_colors[i];
     }
   }
-
-  int b_opt = persist_exists(MESSAGE_KEY_Bottom_Option)
-    ? persist_read_int(MESSAGE_KEY_Bottom_Option) : METRIC_NONE;
-  s_bottom_option = (b_opt == METRIC_NONE || (b_opt >= METRIC_WEEK && b_opt <= METRIC_OPTION_MAX))
-    ? b_opt : METRIC_NONE;
-  int b_def_min, b_def_max;
-  default_bounds_for(s_bottom_option, &b_def_min, &b_def_max);
-  s_bottom_min = persist_exists(MESSAGE_KEY_Bottom_Min)
-    ? persist_read_int(MESSAGE_KEY_Bottom_Min) : b_def_min;
-  s_bottom_max = persist_exists(MESSAGE_KEY_Bottom_Max)
-    ? persist_read_int(MESSAGE_KEY_Bottom_Max) : b_def_max;
-  s_bottom_color = persist_exists(MESSAGE_KEY_Bottom_Colour)
-    ? (GColor){ .argb = (uint8_t)persist_read_int(MESSAGE_KEY_Bottom_Colour) }
-    : GColorWhite;
 }
 
 void quadrants_render_all(void) {
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
-    render_quadrant((Quadrant)q);
+  for (int i = 0; i < INDICATOR_ARC_COUNT; i++) {
+    MetricResult r = metrics_fetch((MetricOption)s_options[i], s_min[i], s_max[i]);
+    indicators_set((IndicatorSlot)i, r.label, r.percent, s_colors[i]);
   }
-  if (s_bottom_option != METRIC_NONE) {
-    MetricResult r = metrics_fetch((MetricOption)s_bottom_option, s_bottom_min, s_bottom_max);
+  if (s_options[INDICATOR_5] != METRIC_NONE) {
+    MetricResult r = metrics_fetch((MetricOption)s_options[INDICATOR_5], s_min[INDICATOR_5], s_max[INDICATOR_5]);
     s_bottom_visible = (r.label[0] != '\0' && strcmp(r.label, "-") != 0);
     indicators_set_bottom(s_bottom_visible ? r.label : "");
   } else {
@@ -160,61 +97,41 @@ void quadrants_render_all(void) {
   }
 }
 
-void quadrants_set_option(Quadrant q, int option) {
-  if (option < METRIC_WEEK || option > METRIC_OPTION_MAX) {
-    option = k_default_options[q];
-  }
-  s_options[q] = option;
-  persist_write_int(option_key_for(q), option);
+void quadrants_set_option(IndicatorSlot slot, int option) {
+  if (slot >= INDICATOR_COUNT) return;
+  SlotKeys keys = slot_keys_for(slot);
+  if (!is_valid_option(slot, option)) option = keys.def_opt;
+  s_options[slot] = option;
+  persist_write_int(keys.opt_key, option);
 }
 
 bool quadrants_has_weather_metric(void) {
-  for (int q = 0; q < QUADRANT_COUNT; q++) {
-    if (s_options[q] == METRIC_TEMPERATURE || s_options[q] == METRIC_WEATHER_CONDITION) {
+  for (int i = 0; i < INDICATOR_COUNT; i++) {
+    if (s_options[i] == METRIC_TEMPERATURE || s_options[i] == METRIC_WEATHER_CONDITION) {
       return true;
     }
   }
-  return s_bottom_option == METRIC_TEMPERATURE || s_bottom_option == METRIC_WEATHER_CONDITION;
+  return false;
 }
 
-void quadrants_set_color(Quadrant q, GColor color) {
-  s_colors[q] = color;
-  persist_write_int(colour_key_for(q), color.argb);
+void quadrants_set_color(IndicatorSlot slot, GColor color) {
+  if (slot >= INDICATOR_ARC_COUNT) return;
+  s_colors[slot] = color;
+  persist_write_int(slot_keys_for(slot).col_key, color.argb);
 }
 
-void quadrants_set_min(Quadrant q, int min_val) {
-  s_min[q] = min_val;
-  persist_write_int(min_key_for(q), min_val);
+void quadrants_set_min(IndicatorSlot slot, int min_val) {
+  if (slot >= INDICATOR_COUNT) return;
+  s_min[slot] = min_val;
+  persist_write_int(slot_keys_for(slot).min_key, min_val);
 }
 
-void quadrants_set_max(Quadrant q, int max_val) {
-  s_max[q] = max_val;
-  persist_write_int(max_key_for(q), max_val);
+void quadrants_set_max(IndicatorSlot slot, int max_val) {
+  if (slot >= INDICATOR_COUNT) return;
+  s_max[slot] = max_val;
+  persist_write_int(slot_keys_for(slot).max_key, max_val);
 }
 
 bool quadrants_has_bottom_indicator(void) {
   return s_bottom_visible;
-}
-
-void quadrants_set_bottom_option(int option) {
-  if (option != METRIC_NONE && (option < METRIC_WEEK || option > METRIC_OPTION_MAX)) {
-    option = METRIC_NONE;
-  }
-  s_bottom_option = option;
-  persist_write_int(MESSAGE_KEY_Bottom_Option, option);
-}
-
-void quadrants_set_bottom_color(GColor color) {
-  s_bottom_color = color;
-  persist_write_int(MESSAGE_KEY_Bottom_Colour, color.argb);
-}
-
-void quadrants_set_bottom_min(int min_val) {
-  s_bottom_min = min_val;
-  persist_write_int(MESSAGE_KEY_Bottom_Min, min_val);
-}
-
-void quadrants_set_bottom_max(int max_val) {
-  s_bottom_max = max_val;
-  persist_write_int(MESSAGE_KEY_Bottom_Max, max_val);
 }
