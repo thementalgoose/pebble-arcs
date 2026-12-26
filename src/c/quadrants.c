@@ -82,6 +82,12 @@ static GColor s_colors[QUADRANT_COUNT];
 static int    s_min[QUADRANT_COUNT];
 static int    s_max[QUADRANT_COUNT];
 
+static int    s_bottom_option = METRIC_NONE;
+static GColor s_bottom_color;
+static int    s_bottom_min = 0;
+static int    s_bottom_max = 100;
+static bool   s_bottom_visible = false;
+
 // ---------------------------------------------------------------------------
 // Internal
 // ---------------------------------------------------------------------------
@@ -124,11 +130,33 @@ void quadrants_load(void) {
       s_colors[q] = k_default_colors[q];
     }
   }
+
+  int b_opt = persist_exists(MESSAGE_KEY_Bottom_Option)
+    ? persist_read_int(MESSAGE_KEY_Bottom_Option) : METRIC_NONE;
+  s_bottom_option = (b_opt == METRIC_NONE || (b_opt >= METRIC_WEEK && b_opt <= METRIC_OPTION_MAX))
+    ? b_opt : METRIC_NONE;
+  int b_def_min, b_def_max;
+  default_bounds_for(s_bottom_option, &b_def_min, &b_def_max);
+  s_bottom_min = persist_exists(MESSAGE_KEY_Bottom_Min)
+    ? persist_read_int(MESSAGE_KEY_Bottom_Min) : b_def_min;
+  s_bottom_max = persist_exists(MESSAGE_KEY_Bottom_Max)
+    ? persist_read_int(MESSAGE_KEY_Bottom_Max) : b_def_max;
+  s_bottom_color = persist_exists(MESSAGE_KEY_Bottom_Colour)
+    ? (GColor){ .argb = (uint8_t)persist_read_int(MESSAGE_KEY_Bottom_Colour) }
+    : GColorWhite;
 }
 
 void quadrants_render_all(void) {
   for (int q = 0; q < QUADRANT_COUNT; q++) {
     render_quadrant((Quadrant)q);
+  }
+  if (s_bottom_option != METRIC_NONE) {
+    MetricResult r = metrics_fetch((MetricOption)s_bottom_option, s_bottom_min, s_bottom_max);
+    s_bottom_visible = (r.label[0] != '\0' && strcmp(r.label, "-") != 0);
+    indicators_set_bottom(s_bottom_visible ? r.label : "");
+  } else {
+    s_bottom_visible = false;
+    indicators_set_bottom("");
   }
 }
 
@@ -146,7 +174,7 @@ bool quadrants_has_weather_metric(void) {
       return true;
     }
   }
-  return false;
+  return s_bottom_option == METRIC_TEMPERATURE || s_bottom_option == METRIC_WEATHER_CONDITION;
 }
 
 void quadrants_set_color(Quadrant q, GColor color) {
@@ -162,4 +190,31 @@ void quadrants_set_min(Quadrant q, int min_val) {
 void quadrants_set_max(Quadrant q, int max_val) {
   s_max[q] = max_val;
   persist_write_int(max_key_for(q), max_val);
+}
+
+bool quadrants_has_bottom_indicator(void) {
+  return s_bottom_visible;
+}
+
+void quadrants_set_bottom_option(int option) {
+  if (option != METRIC_NONE && (option < METRIC_WEEK || option > METRIC_OPTION_MAX)) {
+    option = METRIC_NONE;
+  }
+  s_bottom_option = option;
+  persist_write_int(MESSAGE_KEY_Bottom_Option, option);
+}
+
+void quadrants_set_bottom_color(GColor color) {
+  s_bottom_color = color;
+  persist_write_int(MESSAGE_KEY_Bottom_Colour, color.argb);
+}
+
+void quadrants_set_bottom_min(int min_val) {
+  s_bottom_min = min_val;
+  persist_write_int(MESSAGE_KEY_Bottom_Min, min_val);
+}
+
+void quadrants_set_bottom_max(int max_val) {
+  s_bottom_max = max_val;
+  persist_write_int(MESSAGE_KEY_Bottom_Max, max_val);
 }

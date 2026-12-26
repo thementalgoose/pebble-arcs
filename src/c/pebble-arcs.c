@@ -22,6 +22,33 @@ GColor g_color_battery_fg;
 
 static Window *s_window;
 
+static GRect effective_bounds(Layer *root) {
+  GRect bounds = layer_get_unobstructed_bounds(root);
+  if (quadrants_has_bottom_indicator() && bounds.size.h > BOTTOM_INDICATOR_HEIGHT) {
+    bounds.size.h -= BOTTOM_INDICATOR_HEIGHT;
+  }
+  return bounds;
+}
+
+static void relayout_layers(Layer *root, bool animate_bottom) {
+  if (!root) return;
+  GRect unobstructed = layer_get_unobstructed_bounds(root);
+  GRect bounds = effective_bounds(root);
+  design_layer_resize(bounds);
+  indicators_layer_resize(bounds);
+  date_layer_resize(bounds);
+  time_layer_resize(bounds);
+  indicators_bottom_resize(unobstructed, quadrants_has_bottom_indicator(), animate_bottom);
+}
+
+static void render_and_relayout(bool allow_anim) {
+  bool had_bottom = quadrants_has_bottom_indicator();
+  quadrants_render_all();
+  if (had_bottom != quadrants_has_bottom_indicator() && s_window && window_is_loaded(s_window)) {
+    relayout_layers(window_get_root_layer(s_window), allow_anim && quadrants_has_bottom_indicator());
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Theme
 // ---------------------------------------------------------------------------
@@ -160,6 +187,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   t = dict_find(iter, MESSAGE_KEY_BottomRight_Option);
   if (t) quadrants_set_option(QUADRANT_SE, tuple_int(t));
 
+  t = dict_find(iter, MESSAGE_KEY_Bottom_Option);
+  if (t) quadrants_set_bottom_option(tuple_signed_int(t));
+
   // Quadrant arc colours (config page sends 24-bit RGB hex as int32, use GColorFromHEX to convert)
   t = dict_find(iter, MESSAGE_KEY_TopLeft_Colour);
   if (t) quadrants_set_color(QUADRANT_NW, GColorFromHEX(t->value->int32));
@@ -172,6 +202,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
 
   t = dict_find(iter, MESSAGE_KEY_BottomRight_Colour);
   if (t) quadrants_set_color(QUADRANT_SE, GColorFromHEX(t->value->int32));
+
+  t = dict_find(iter, MESSAGE_KEY_Bottom_Colour);
+  if (t) quadrants_set_bottom_color(GColorFromHEX(t->value->int32));
 
   // Quadrant range bounds
   t = dict_find(iter, MESSAGE_KEY_TopLeft_Min);
@@ -197,6 +230,12 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
 
   t = dict_find(iter, MESSAGE_KEY_BottomRight_Max);
   if (t) quadrants_set_max(QUADRANT_SE, tuple_int(t));
+
+  t = dict_find(iter, MESSAGE_KEY_Bottom_Min);
+  if (t) quadrants_set_bottom_min(tuple_signed_int(t));
+
+  t = dict_find(iter, MESSAGE_KEY_Bottom_Max);
+  if (t) quadrants_set_bottom_max(tuple_signed_int(t));
 
   // Weather configuration from config page
   t = dict_find(iter, MESSAGE_KEY_WeatherUseCelsius);
@@ -271,6 +310,33 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     }
   }
 
+  // Dedicated Music (0..3) and Notification (4..6) indicators
+  {
+    const uint32_t pct_keys[EXTRA_PLUGIN_SLOTS] = {
+      MESSAGE_KEY_MusicPlaying_Percent,
+      MESSAGE_KEY_MusicTitle_Percent,
+      MESSAGE_KEY_MusicArtist_Percent,
+      MESSAGE_KEY_MusicAlbum_Percent,
+      MESSAGE_KEY_NotificationName_Percent,
+      MESSAGE_KEY_NotificationBody_Percent,
+      MESSAGE_KEY_NotificationApp_Percent };
+    const uint32_t label_keys[EXTRA_PLUGIN_SLOTS] = {
+      MESSAGE_KEY_MusicPlaying_Label,
+      MESSAGE_KEY_MusicTitle_Label,
+      MESSAGE_KEY_MusicArtist_Label,
+      MESSAGE_KEY_MusicAlbum_Label,
+      MESSAGE_KEY_NotificationName_Label,
+      MESSAGE_KEY_NotificationBody_Label,
+      MESSAGE_KEY_NotificationApp_Label };
+    for (int i = 0; i < EXTRA_PLUGIN_SLOTS; i++) {
+      Tuple *pt = dict_find(iter, pct_keys[i]);
+      Tuple *lt = dict_find(iter, label_keys[i]);
+      if (pt && lt && lt->type == TUPLE_CSTRING) {
+        metrics_set_extra_plugin(i, tuple_signed_int(pt), lt->value->cstring);
+      }
+    }
+  }
+
   // Animate indicator changes
   t = dict_find(iter, MESSAGE_KEY_AnimateIndicators);
   if (t) indicators_set_animated(tuple_int(t) != 0);
@@ -296,7 +362,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     weather_request_update();
   }
 
-  quadrants_render_all();
+  render_and_relayout(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -316,7 +382,7 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 }
 
 static void battery_handler(BatteryChargeState state) {
-  quadrants_render_all();
+  render_and_relayout(true);
   date_layer_update_battery();
   design_layer_apply_theme();
 }
@@ -329,7 +395,7 @@ static void health_handler(HealthEventType event, void *context) {
   if (event == HealthEventMovementUpdate  ||
       event == HealthEventHeartRateUpdate ||
       event == HealthEventSignificantUpdate) {
-    quadrants_render_all();
+    render_and_relayout(true);
   }
 }
 
@@ -339,11 +405,9 @@ static void health_handler(HealthEventType event, void *context) {
 
 #ifndef PBL_PLATFORM_APLITE
 static void unobstructed_change(AnimationProgress progress, void *context) {
-  GRect bounds = layer_get_unobstructed_bounds(window_get_root_layer(s_window));
-  design_layer_resize(bounds);
-  indicators_layer_resize(bounds);
-  date_layer_resize(bounds);
-  time_layer_resize(bounds);
+  if (s_window && window_is_loaded(s_window)) {
+    relayout_layers(window_get_root_layer(s_window), false);
+  }
 }
 #endif
 
@@ -369,6 +433,7 @@ static void window_load(Window *window) {
   date_layer_update(t);
 
   quadrants_render_all();
+  relayout_layers(root, false);
 }
 
 static void window_unload(Window *window) {

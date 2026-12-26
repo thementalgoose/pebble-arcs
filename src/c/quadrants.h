@@ -22,3 +22,10 @@ void quadrants_set_color(Quadrant q, GColor color);
 // Update the minimum or maximum range bound for a quadrant and persist the change.
 void quadrants_set_min(Quadrant q, int min_val);
 void quadrants_set_max(Quadrant q, int max_val);
+
+// 5th indicator slot (bottom bar)
+bool quadrants_has_bottom_indicator(void);
+void quadrants_set_bottom_option(int option);
+void quadrants_set_bottom_color(GColor color);
+void quadrants_set_bottom_min(int min_val);
+void quadrants_set_bottom_max(int max_val);

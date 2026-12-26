@@ -14,7 +14,7 @@ function loadSettings() {
     s[k] = (saved[k] !== undefined && saved[k] !== null) ? saved[k] : cfg.defaults[k];
   }
   // Clay stored colours as ints/hex strings; normalise to 6-digit hex
-  ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].forEach(function(q) {
+  ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight', 'Bottom'].forEach(function(q) {
     var c = s[q + '_Colour'];
     if (typeof c === 'number') c = ('000000' + c.toString(16)).slice(-6);
     s[q + '_Colour'] = String(c).replace('#', '');
@@ -34,12 +34,13 @@ function toWire(s) {
     m[k] = s[k] ? 1 : 0;
   });
   ['IndicatorWidth', 'WeatherUpdateInterval', 'TopLeft_Option', 'TopRight_Option',
-   'BottomLeft_Option', 'BottomRight_Option',
+   'BottomLeft_Option', 'BottomRight_Option', 'Bottom_Option',
    'TopLeft_Min', 'TopLeft_Max', 'TopRight_Min', 'TopRight_Max',
-   'BottomLeft_Min', 'BottomLeft_Max', 'BottomRight_Min', 'BottomRight_Max'].forEach(function(k) {
+   'BottomLeft_Min', 'BottomLeft_Max', 'BottomRight_Min', 'BottomRight_Max',
+   'Bottom_Min', 'Bottom_Max'].forEach(function(k) {
     m[k] = parseInt(s[k], 10);
   });
-  ['TopLeft_Colour', 'TopRight_Colour', 'BottomLeft_Colour', 'BottomRight_Colour'].forEach(function(k) {
+  ['TopLeft_Colour', 'TopRight_Colour', 'BottomLeft_Colour', 'BottomRight_Colour', 'Bottom_Colour'].forEach(function(k) {
     m[k] = parseInt(s[k], 16);
   });
   return m;
@@ -51,7 +52,7 @@ function toWire(s) {
 
 var comps = require('./complications');
 
-var QUADRANT_KEYS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'];
+var QUADRANT_KEYS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight', 'Bottom'];
 var OPTION_PHONE_BATTERY = 11;
 var OPTION_COMPLICATION_BASE = 11;   // slot n has option value 11 + n
 var SLOT_COUNT = 5;
@@ -78,6 +79,27 @@ var DEDICATED_GROUPS = [
       { option: 22, prop: 'high',               type: 'temp', key: 'PluginWeather_High' },
       { option: 23, prop: 'low',                type: 'temp', key: 'PluginWeather_Low' },
       { option: 24, prop: 'hourly_temperature', type: 'temp', key: 'PluginWeather_HourlyTemp' }
+    ]
+  },
+  {
+    id: 'music_track',
+    category: 'music',
+    item: 'track',
+    entries: [
+      { option: 25, prop: 'playing', type: 'display', key: 'MusicPlaying' },
+      { option: 26, prop: 'title',   type: 'display', key: 'MusicTitle' },
+      { option: 27, prop: 'artist',  type: 'display', key: 'MusicArtist' },
+      { option: 28, prop: 'album',   type: 'display', key: 'MusicAlbum' }
+    ]
+  },
+  {
+    id: 'notification_notifications',
+    category: 'notification',
+    item: 'notifications',
+    entries: [
+      { option: 29, prop: 'name', type: 'display', key: 'NotificationName' },
+      { option: 30, prop: 'body', type: 'display', key: 'NotificationBody' },
+      { option: 31, prop: 'app',  type: 'display', key: 'NotificationApp' }
     ]
   }
 ];
@@ -169,8 +191,9 @@ function slotEntry(update, n) {
   return null;
 }
 
-function startSlot(n) {
-  if (slotSubs[n]) return;
+function startSlot(n, fullLabel) {
+  if (slotSubs[n] && slotSubs[n].fullLabel === !!fullLabel) return;
+  stopSlot(n);
   var inner = null;
   var innerKey = null;
   function stopInner() { if (inner) { inner.unsubscribe(); inner = null; } innerKey = null; }
@@ -191,7 +214,7 @@ function startSlot(n) {
         properties: [e.property],
         onData: function(u) {
           var inst = u && u.instances && u.instances[e.index];
-          emitSlot(n, comps.toDisplay(inst && inst.properties && inst.properties[e.property]));
+          emitSlot(n, comps.toDisplay(inst && inst.properties && inst.properties[e.property], !!fullLabel));
         },
         onError: function(err) {
           console.log('Complication ' + n + ' error: ' + (err && err.code));
@@ -201,7 +224,7 @@ function startSlot(n) {
     },
     onError: function() { emitSlot(n, comps.UNSUPPORTED); }
   });
-  slotSubs[n] = { stop: function() { stopInner(); outer.unsubscribe(); delete lastSent['Complication' + n]; } };
+  slotSubs[n] = { fullLabel: !!fullLabel, stop: function() { stopInner(); outer.unsubscribe(); delete lastSent['Complication' + n]; } };
 }
 
 function stopSlot(n) {
@@ -216,9 +239,11 @@ function stopGroup(id) {
   }
 }
 
-function syncDedicatedGroup(group, used) {
+function syncDedicatedGroup(group, used, bottomOpt) {
   var active = group.entries.filter(function(e) { return used[e.option]; });
-  var propsKey = active.map(function(e) { return e.prop; }).join(',');
+  var propsKey = active.map(function(e) {
+    return e.prop + (e.option === bottomOpt ? ':full' : '');
+  }).join(',');
   if (groupSubs[group.id] && groupSubs[group.id].propsKey === propsKey) return;
   stopGroup(group.id);
   if (active.length === 0) return;
@@ -235,7 +260,7 @@ function syncDedicatedGroup(group, used) {
         if (e.type === 'battery') {
           sendPhoneBattery(extractBatteryLevel(prop));
         } else if (e.type === 'display') {
-          emitDisplay(e.key, comps.toDisplay(prop));
+          emitDisplay(e.key, comps.toDisplay(prop, e.option === bottomOpt));
         } else if (e.type === 'temp') {
           emitTemp(e.key, extractCelsius(prop));
         }
@@ -274,10 +299,12 @@ function syncPluginSubscriptions(settings) {
     return;
   }
 
-  DEDICATED_GROUPS.forEach(function(group) { syncDedicatedGroup(group, used); });
+  var bottomOpt = parseInt(settings.Bottom_Option, 10);
+  DEDICATED_GROUPS.forEach(function(group) { syncDedicatedGroup(group, used, bottomOpt); });
 
   for (var n = 1; n <= SLOT_COUNT; n++) {
-    if (used[OPTION_COMPLICATION_BASE + n]) startSlot(n); else stopSlot(n);
+    var opt = OPTION_COMPLICATION_BASE + n;
+    if (used[opt]) startSlot(n, opt === bottomOpt); else stopSlot(n);
   }
 }
 
@@ -329,16 +356,19 @@ function getPluginStatus(cb) {
     return;
   }
 
-  var weatherGroup = DEDICATED_GROUPS.filter(function(g) { return g.category === 'weather'; })[0];
-  var locCheck = queryPermission('Location').then(function(state) {
-    if (state === 'denied' && weatherGroup) {
-      var reason = 'Location permission is denied for this watchface. Allow it in the Pebble app to use this reading.';
-      weatherGroup.entries.forEach(function(e) { status[e.option] = { enabled: false, reason: reason }; });
-    }
+  var groupPermChecks = DEDICATED_GROUPS.map(function(group) {
+    var perm = CATEGORY_PERMISSION[group.category];
+    if (!perm) return Promise.resolve();
+    return queryPermission(perm).then(function(state) {
+      if (state === 'denied') {
+        var reason = perm + ' permission is denied for this watchface. Allow it in the Pebble app to use this reading.';
+        group.entries.forEach(function(e) { status[e.option] = { enabled: false, reason: reason }; });
+      }
+    });
   });
 
   readComplicationEntries(function(entries) {
-    var pending = [locCheck];
+    var pending = groupPermChecks.slice();
     if (entries) {
       for (var n = 1; n <= SLOT_COUNT; n++) {
         (function(n) {

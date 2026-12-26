@@ -3,6 +3,7 @@
 
 // Option values — must match the `options` array order in config.js
 typedef enum {
+  METRIC_NONE        = -1,
   METRIC_WEEK        = 0,
   METRIC_WEEKDAY     = 1,
   METRIC_MONTH       = 2,
@@ -28,11 +29,18 @@ typedef enum {
   METRIC_PLUGIN_HIGH        = 22,  // plugin: weather/location high
   METRIC_PLUGIN_LOW         = 23,  // plugin: weather/location low
   METRIC_PLUGIN_HOURLY_TEMP = 24,  // plugin: weather/location hourly_temperature
-  METRIC_OPTION_MAX         = METRIC_PLUGIN_HOURLY_TEMP,
+  METRIC_MUSIC_PLAYING      = 25,  // plugin: music/track playing
+  METRIC_MUSIC_TITLE        = 26,  // plugin: music/track title
+  METRIC_MUSIC_ARTIST       = 27,  // plugin: music/track artist
+  METRIC_MUSIC_ALBUM        = 28,  // plugin: music/track album
+  METRIC_NOTIF_NAME         = 29,  // plugin: notification/notifications name
+  METRIC_NOTIF_BODY         = 30,  // plugin: notification/notifications body
+  METRIC_NOTIF_APP          = 31,  // plugin: notification/notifications app
+  METRIC_OPTION_MAX         = METRIC_NOTIF_APP,
 } MetricOption;
 
 typedef struct {
-  char   label[16];
+  char   label[64];
   int    percent;
 } MetricResult;
 
@@ -47,6 +55,10 @@ void metrics_set_phone_state(int idx, int percent, const char *label);
 #define PLUGIN_TEMP_UNAVAILABLE (-999)
 // Store a dedicated weather/location temperature in °C (idx 0..4), or <= PLUGIN_TEMP_UNAVAILABLE.
 void metrics_set_plugin_temperature(int idx, int temp_c);
+
+#define EXTRA_PLUGIN_SLOTS 7
+// Store dedicated Music (0..3) and Notification (4..6) indicators.
+void metrics_set_extra_plugin(int idx, int percent, const char *label);
 
 #define COMPLICATION_SLOTS 5
 // Complication percent: 0-100, or COMPLICATION_UNSUPPORTED / COMPLICATION_NO_PERMISSION.

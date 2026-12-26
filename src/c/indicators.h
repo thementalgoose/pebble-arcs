@@ -21,5 +21,9 @@ void indicators_set_width(int width);
 // Bind label text, arc fill percent (0–100), and arc colour to a quadrant.
 void indicators_set(Quadrant q, const char *label, int percent, GColor color);
 
+// 5th indicator slot: single-line inverted bar at the bottom of the display.
+void indicators_set_bottom(const char *label);
+void indicators_bottom_resize(GRect unobstructed_bounds, bool visible, bool animate);
+
 // Enable/disable the short sweep animation when a value changes (persisted).
 void indicators_set_animated(bool animated);

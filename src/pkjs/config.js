@@ -23,6 +23,13 @@ let pluginOptions = [
   { label: "Weather High",        value: 22 },
   { label: "Weather Low",         value: 23 },
   { label: "Weather Hourly Temp", value: 24 },
+  { label: "Music Playing",       value: 25 },
+  { label: "Music Title",         value: 26 },
+  { label: "Music Artist",        value: 27 },
+  { label: "Music Album",         value: 28 },
+  { label: "Notification Name",   value: 29 },
+  { label: "Notification Body",   value: 30 },
+  { label: "Notification App",    value: 31 },
   { label: "Complication Slot 1", value: 12 },
   { label: "Complication Slot 2", value: 13 },
   { label: "Complication Slot 3", value: 14 },
@@ -54,6 +61,9 @@ let DEFAULT_BOTTOM_LEFT_COLOUR = isColorWatch ? "f0a7a7" : "ffffff";
 let DEFAULT_BOTTOM_LEFT_OPTION = 4;
 let DEFAULT_BOTTOM_RIGHT_COLOUR = isColorWatch ? "a6d0ff" : "ffffff";
 let DEFAULT_BOTTOM_RIGHT_OPTION = 0;
+
+let DEFAULT_BOTTOM_COLOUR = isColorWatch ? "ffffff" : "ffffff";
+let DEFAULT_BOTTOM_OPTION = -1;
 
 let DEFAULT_THIN_ARCS = true;
 let DEFAULT_OUTLINED_ARCS = isColorWatch ? false : true;
@@ -144,6 +154,10 @@ module.exports = {
     BottomRight_Option: DEFAULT_BOTTOM_RIGHT_OPTION,
     BottomRight_Min: defaultBound(DEFAULT_BOTTOM_RIGHT_OPTION, 'min'),
     BottomRight_Max: defaultBound(DEFAULT_BOTTOM_RIGHT_OPTION, 'max'),
+    Bottom_Colour: DEFAULT_BOTTOM_COLOUR,
+    Bottom_Option: DEFAULT_BOTTOM_OPTION,
+    Bottom_Min: 0,
+    Bottom_Max: 100,
     WeatherUpdateInterval: DEFAULT_WEATHER_UPDATE_INTERVAL,
     WeatherUseCelsius: DEFAULT_WEATHER_USE_CELSIUS,
   },

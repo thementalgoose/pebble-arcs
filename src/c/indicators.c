@@ -5,7 +5,9 @@
 #include <string.h>
 
 static Layer *s_layer;
+static Layer *s_bottom_layer;
 static char   s_text[QUADRANT_COUNT][8];
+static char   s_bottom_text[64];
 static int    s_pct[QUADRANT_COUNT];
 static GColor s_color[QUADRANT_COUNT];
 static int    s_indicator_width = -1;
@@ -15,6 +17,7 @@ static int    s_indicator_width = -1;
 static int        s_target[QUADRANT_COUNT];
 static int        s_from[QUADRANT_COUNT];
 static Animation *s_anim;
+static Animation *s_bottom_anim;
 
 static bool animate_enabled(void) {
   return persist_exists(MESSAGE_KEY_AnimateIndicators)
@@ -474,6 +477,72 @@ void indicators_set(Quadrant q, const char *label, int percent, GColor color) {
   }
 }
 
+static void bottom_layer_update_proc(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  graphics_context_set_fill_color(ctx, BAR_COLOR);
+  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+
+  if (s_bottom_text[0] != '\0') {
+    graphics_context_set_text_color(ctx, BACKGROUND_COLOR);
+    GRect text_rect = GRect(4, -1, MAX(1, bounds.size.w - 8), BOTTOM_INDICATOR_HEIGHT);
+    graphics_draw_text(ctx, s_bottom_text, BOTTOM_INDICATOR_FONT,
+                       text_rect, GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentCenter, NULL);
+  }
+}
+
+void indicators_set_bottom(const char *label) {
+  char new_text[sizeof(s_bottom_text)];
+  snprintf(new_text, sizeof(new_text), "%s", label ? label : "");
+  if (strcmp(s_bottom_text, new_text) != 0) {
+    snprintf(s_bottom_text, sizeof(s_bottom_text), "%s", new_text);
+    if (s_bottom_layer) layer_mark_dirty(s_bottom_layer);
+  }
+}
+
+static void bottom_anim_stopped(Animation *anim, bool finished, void *context) {
+  s_bottom_anim = NULL;
+}
+
+void indicators_bottom_resize(GRect unobstructed_bounds, bool visible, bool animate) {
+  if (!s_bottom_layer) return;
+  if (s_bottom_anim) {
+    animation_unschedule(s_bottom_anim);
+    s_bottom_anim = NULL;
+  }
+  layer_set_hidden(s_bottom_layer, !visible);
+  if (visible) {
+    GRect to_frame = GRect(
+      unobstructed_bounds.origin.x,
+      unobstructed_bounds.origin.y + unobstructed_bounds.size.h - BOTTOM_INDICATOR_HEIGHT,
+      unobstructed_bounds.size.w,
+      BOTTOM_INDICATOR_HEIGHT
+    );
+    if (animate) {
+      GRect from_frame = GRect(
+        unobstructed_bounds.origin.x,
+        unobstructed_bounds.origin.y + unobstructed_bounds.size.h,
+        unobstructed_bounds.size.w,
+        BOTTOM_INDICATOR_HEIGHT
+      );
+      layer_set_frame(s_bottom_layer, from_frame);
+      PropertyAnimation *prop = property_animation_create_layer_frame(
+        s_bottom_layer, &from_frame, &to_frame);
+      Animation *anim = property_animation_get_animation(prop);
+      animation_set_duration(anim, 250);
+      animation_set_curve(anim, AnimationCurveEaseOut);
+      animation_set_handlers(anim, (AnimationHandlers){
+        .stopped = bottom_anim_stopped,
+      }, NULL);
+      s_bottom_anim = anim;
+      animation_schedule(anim);
+    } else {
+      layer_set_frame(s_bottom_layer, to_frame);
+    }
+    layer_mark_dirty(s_bottom_layer);
+  }
+}
+
 void indicators_layer_create(Layer *root) {
   GRect bounds = layer_get_unobstructed_bounds(root);
   for (int q = 0; q < QUADRANT_COUNT; q++) {
@@ -482,9 +551,15 @@ void indicators_layer_create(Layer *root) {
     s_target[q]  = 0;
     s_color[q]   = BAR_COLOR;
   }
+  s_bottom_text[0] = '\0';
   s_layer = layer_create(bounds);
   layer_set_update_proc(s_layer, layer_update_proc);
   layer_add_child(root, s_layer);
+
+  s_bottom_layer = layer_create(GRectZero);
+  layer_set_update_proc(s_bottom_layer, bottom_layer_update_proc);
+  layer_set_hidden(s_bottom_layer, true);
+  layer_add_child(root, s_bottom_layer);
 }
 
 void indicators_layer_resize(GRect bounds) {
@@ -496,10 +571,14 @@ void indicators_layer_resize(GRect bounds) {
 
 void indicators_layer_apply_theme(void) {
   if (s_layer) layer_mark_dirty(s_layer);
+  if (s_bottom_layer) layer_mark_dirty(s_bottom_layer);
 }
 
 void indicators_layer_destroy(void) {
   if (s_anim) animation_unschedule(s_anim);
+  if (s_bottom_anim) animation_unschedule(s_bottom_anim);
   layer_destroy(s_layer);
   s_layer = NULL;
+  layer_destroy(s_bottom_layer);
+  s_bottom_layer = NULL;
 }

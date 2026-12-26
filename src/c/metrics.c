@@ -8,20 +8,23 @@ static int s_cached_heart_rate = -1;
 static int s_phone_battery = -1;
 
 static int  s_comp_pct[COMPLICATION_SLOTS + 1];
-static char s_comp_label[COMPLICATION_SLOTS + 1][8];
+static char s_comp_label[COMPLICATION_SLOTS + 1][64];
 
 static int  s_phone_state_pct[PHONE_STATE_SLOTS];
-static char s_phone_state_label[PHONE_STATE_SLOTS][8];
+static char s_phone_state_label[PHONE_STATE_SLOTS][64];
 
 static int  s_plugin_temp[PLUGIN_TEMP_SLOTS];
 static bool s_plugin_temp_valid[PLUGIN_TEMP_SLOTS];
+
+static int  s_extra_plugin_pct[EXTRA_PLUGIN_SLOTS];
+static char s_extra_plugin_label[EXTRA_PLUGIN_SLOTS][64];
 
 static void set_display_slot(int *pct_out, char *label_out, size_t label_sz,
                              uint32_t pct_key, uint32_t label_key,
                              int percent, const char *label) {
   if (percent > 100) percent = 100;
   if (percent < COMPLICATION_NO_PERMISSION) percent = COMPLICATION_UNSUPPORTED;
-  char buf[8];
+  char buf[64];
   snprintf(buf, sizeof(buf), "%s", label ? label : "");
   if (*pct_out == percent && strcmp(label_out, buf) == 0) return;
   *pct_out = percent;
@@ -54,6 +57,15 @@ void metrics_set_plugin_temperature(int idx, int temp_c) {
   s_plugin_temp_valid[idx] = valid;
   s_plugin_temp[idx] = valid ? temp_c : PLUGIN_TEMP_UNAVAILABLE;
   persist_write_int(PERSIST_KEY_PLUGIN_TEMP_BASE + idx, s_plugin_temp[idx]);
+}
+
+void metrics_set_extra_plugin(int idx, int percent, const char *label) {
+  if (idx < 0 || idx >= EXTRA_PLUGIN_SLOTS) return;
+  set_display_slot(&s_extra_plugin_pct[idx], s_extra_plugin_label[idx],
+                   sizeof(s_extra_plugin_label[idx]),
+                   PERSIST_KEY_EXTRA_PLUGIN_PCT_BASE + idx,
+                   PERSIST_KEY_EXTRA_PLUGIN_LABEL_BASE + idx,
+                   percent, label);
 }
 
 void metrics_set_phone_battery(int percent) {
@@ -102,6 +114,12 @@ void metrics_restore_cached_values(void) {
         s_plugin_temp_valid[i] = true;
       }
     }
+  }
+  for (int i = 0; i < EXTRA_PLUGIN_SLOTS; i++) {
+    restore_display_slot(&s_extra_plugin_pct[i], s_extra_plugin_label[i],
+                         sizeof(s_extra_plugin_label[i]),
+                         PERSIST_KEY_EXTRA_PLUGIN_PCT_BASE + i,
+                         PERSIST_KEY_EXTRA_PLUGIN_LABEL_BASE + i);
   }
   if (persist_exists(PERSIST_KEY_CACHED_PHONE_BATTERY)) {
     int stored = persist_read_int(PERSIST_KEY_CACHED_PHONE_BATTERY);
@@ -220,6 +238,21 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
       }
       r.percent = (s_phone_state_pct[idx] >= 0)
         ? percent_in_range(s_phone_state_pct[idx], min_val, max_val) : 0;
+      break;
+    }
+    case METRIC_MUSIC_PLAYING:
+    case METRIC_MUSIC_TITLE:
+    case METRIC_MUSIC_ARTIST:
+    case METRIC_MUSIC_ALBUM:
+    case METRIC_NOTIF_NAME:
+    case METRIC_NOTIF_BODY:
+    case METRIC_NOTIF_APP: {
+      int idx = (int)option - METRIC_MUSIC_PLAYING;
+      if (s_extra_plugin_label[idx][0] != '\0') {
+        snprintf(r.label, sizeof(r.label), "%s", s_extra_plugin_label[idx]);
+      }
+      r.percent = (s_extra_plugin_pct[idx] >= 0)
+        ? percent_in_range(s_extra_plugin_pct[idx], min_val, max_val) : 0;
       break;
     }
     case METRIC_HEART_RATE: {

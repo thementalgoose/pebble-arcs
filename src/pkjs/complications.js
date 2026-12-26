@@ -26,11 +26,12 @@ function formatNumber(v, unit) {
 
 function trimLabel(s, maxLen) {
   s = String(s);
+  if (maxLen === 0) return s;
   var limit = maxLen || LABEL_MAX;
   return s.length > limit ? s.slice(0, limit) : s;
 }
 
-function toDisplay(prop) {
+function toDisplay(prop, fullLabel) {
   if (!prop || typeof prop !== 'object') return UNSUPPORTED;
   var shortText = prop.shortText && typeof prop.shortText.text === 'string'
     ? prop.shortText.text : null;
@@ -45,7 +46,7 @@ function toDisplay(prop) {
     }
     return {
       percent: clamp(Math.round(percent), 0, 100),
-      label: trimLabel(shortText !== null ? shortText : formatNumber(n.value, n.unit))
+      label: trimLabel(shortText !== null ? shortText : formatNumber(n.value, n.unit), fullLabel ? 0 : LABEL_MAX)
     };
   }
 
@@ -53,11 +54,11 @@ function toDisplay(prop) {
   if (b && typeof b.value === 'boolean') {
     return {
       percent: b.value ? 100 : 0,
-      label: trimLabel(shortText !== null ? shortText : (b.value ? 'On' : 'Off'))
+      label: trimLabel(shortText !== null ? shortText : (b.value ? 'On' : 'Off'), fullLabel ? 0 : LABEL_MAX)
     };
   }
 
-  if (shortText !== null) {
+  if (shortText !== null && shortText.trim() !== '') {
     var key = shortText.toLowerCase().trim().replace(/[\s-]+/g, '_');
     if (CONDITION_CODES[key]) {
       return {
@@ -67,7 +68,7 @@ function toDisplay(prop) {
     }
     return {
       percent: 50,
-      label: trimLabel(shortText, 4)
+      label: trimLabel(shortText, fullLabel ? 0 : 4)
     };
   }
 

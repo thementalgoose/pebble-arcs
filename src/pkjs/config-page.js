@@ -40,6 +40,11 @@ var CSS = [
   '.qcard .qi{display:flex;flex-direction:column;gap:2px;max-width:100%}',
   '.qcard .qn{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}',
   '.qcard .ql{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
+  '.bcard{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:10px;padding:12px 14px;',
+  'background:var(--text);color:var(--bg);border:1px solid var(--text);border-radius:10px;text-align:left;font:inherit;cursor:pointer}',
+  '.bcard:active{opacity:.75}',
+  '.bcard .qn{font-size:11px;text-transform:uppercase;letter-spacing:.8px;opacity:.7}',
+  '.bcard .ql{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%}',
   '.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}',
   '.sheet .grid{padding:6px 12px 8px;margin-top:0}',
   '.sheet .row{padding:10px 12px;border-top:0}',
@@ -78,7 +83,7 @@ var SCRIPT = [
   'function apply(){document.body.className=S.DarkTheme?"":"light"}',
   'function toggle(k){var e=$(k);e.checked=!!S[k];e.onchange=function(){S[k]=e.checked;apply()}}',
   'D.toggles.forEach(toggle);',
-  'function label(secs,v){var l="";secs.forEach(function(s){s.options.forEach(function(o){if(o.value===v)l=o.label})});return l||String(v)}',
+  'function label(secs,v){if(v===-1)return "Unset";var l="";secs.forEach(function(s){s.options.forEach(function(o){if(o.value===v)l=o.label})});return l||String(v)}',
   'var ov=$("ov"),sb=$("sheetBody");',
   'function closeSheet(){ov.className="ov";document.body.classList.remove("lock")}',
   'function renderSections(secs,key,useStatus,onPick){',
@@ -130,17 +135,21 @@ var SCRIPT = [
   '  minInp.value=S[minKey];maxInp.value=S[maxKey];',
   '  minInp.disabled=!b.editable;maxInp.disabled=!b.editable}',
   ' syncBounds();',
-  ' renderSections(D.sections,okey,true,function(o,prev){if(o.value!==prev){var b=boundCfg(o.value);S[minKey]=b.min;S[maxKey]=b.max}syncBounds();paint()});showSheet(title)}',
+  ' var secs=(q==="Bottom")?[{title:"",options:[{label:"Unset",value:-1}]}].concat(D.sections):D.sections;',
+  ' renderSections(secs,okey,true,function(o,prev){if(o.value!==prev){var b=boundCfg(o.value);S[minKey]=b.min;S[maxKey]=b.max}syncBounds();paint()});showSheet(title)}',
   '$("sheetClose").onclick=closeSheet;',
   'ov.onclick=function(e){if(e.target===ov)closeSheet()};',
   'document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet()});',
   'D.quads.forEach(function(q,i){var key=q+"_Option";S[key]=parseInt(S[key],10);$(q+"_card").onclick=function(){openQuadSheet(q,D.quadNames[i])}});',
+  'S.Bottom_Option=parseInt(S.Bottom_Option,10);if(isNaN(S.Bottom_Option))S.Bottom_Option=-1;',
+  '$("Bottom_card").onclick=function(){openQuadSheet("Bottom","Bottom Indicator")};',
   'S.WeatherUpdateInterval=parseInt(S.WeatherUpdateInterval,10);$("WeatherUpdateInterval_pick").textContent=label(D.intervalSections,S.WeatherUpdateInterval);$("WeatherUpdateInterval_pick").onclick=function(){openSheet("Update interval","WeatherUpdateInterval","WeatherUpdateInterval_pick",D.intervalSections,false)};',
   'var w=$("IndicatorWidth"),wv=$("IndicatorWidthVal");w.value=S.IndicatorWidth;wv.textContent=w.value;',
   'w.oninput=function(){S.IndicatorWidth=parseInt(w.value,10);wv.textContent=w.value;paint()};',
   'function paint(){var sw=String(Math.max(2,Math.min(8,Math.round((parseInt(S.IndicatorWidth,10)||5)*0.6))));',
   ' D.quads.forEach(function(q){$(q+"_val").textContent=label(D.sections,S[q+"_Option"]);',
-  '  var arc=$(q+"_arc");arc.setAttribute("stroke","#"+S[q+"_Colour"]);arc.setAttribute("stroke-width",sw)})}',
+  '  var arc=$(q+"_arc");arc.setAttribute("stroke","#"+S[q+"_Colour"]);arc.setAttribute("stroke-width",sw)});',
+  ' $("Bottom_val").textContent=label(D.sections,S.Bottom_Option)}',
   'paint();apply();',
   '$("save").onclick=function(){document.location="pebblejs://close#"+encodeURIComponent(JSON.stringify(S))};'
 ].join('\n');
@@ -196,7 +205,11 @@ function build(settings, pluginStatus) {
         </div>
       </button>`;
       }).join('')}
-    </div>`;
+    </div>
+    <button type="button" class="bcard" id="Bottom_card">
+      <span class="qn">Bottom</span>
+      <span class="ql" id="Bottom_val"></span>
+    </button>`;
 
   var data = {
     settings: settings,
