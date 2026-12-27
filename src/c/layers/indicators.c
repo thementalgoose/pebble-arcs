@@ -12,6 +12,10 @@ static char   s_bottom_text[64];
 static int    s_pct[INDICATOR_ARC_COUNT];
 static GColor s_color[INDICATOR_ARC_COUNT];
 static GColor s_faded_color[INDICATOR_ARC_COUNT];
+static ArcGeometry s_geo;
+static GRect       s_text_rect[INDICATOR_ARC_COUNT];
+static GRect       s_cached_bounds;
+static int         s_cached_arc_w = -1;
 
 // Sweep animation state: s_pct is what is drawn, s_target is where it ends up.
 #define ANIM_DURATION_MS 300
@@ -118,8 +122,10 @@ static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, i
     gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
   } else {
     graphics_context_set_stroke_width(ctx, arc_w);
-    graphics_context_set_stroke_color(ctx, faded_color);
-    gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
+    if (percent < 100) {
+      graphics_context_set_stroke_color(ctx, faded_color);
+      gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
+    }
   }
 
   if (percent > 0) {
@@ -139,47 +145,62 @@ static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, i
   }
 }
 
-static void draw_arc_indicator(GContext *ctx, GRect arc_rect, GRect bounds,
-                               GPoint center, int16_t rx, int16_t ry, IndicatorSlot slot) {
-  static const struct {
-    int            start_deg;
-    int            end_deg;
-    bool           reversed;
-    bool           right;
-    bool           bottom;
-    GTextAlignment align;
-  } k_arc_cfg[INDICATOR_ARC_COUNT] = {
-    [INDICATOR_1] = { ARC_NW_START, ARC_NW_END, false, false, false, GTextAlignmentLeft  },
-    [INDICATOR_2] = { ARC_NE_START, ARC_NE_END, true,  true,  false, GTextAlignmentRight },
-    [INDICATOR_3] = { ARC_SW_START, ARC_SW_END, true,  false, true,  GTextAlignmentLeft  },
-    [INDICATOR_4] = { ARC_SE_START, ARC_SE_END, false, true,  true,  GTextAlignmentRight },
-  };
+static const struct {
+  int            start_deg;
+  int            end_deg;
+  bool           reversed;
+  bool           right;
+  bool           bottom;
+  GTextAlignment align;
+} k_arc_cfg[INDICATOR_ARC_COUNT] = {
+  [INDICATOR_1] = { ARC_NW_START, ARC_NW_END, false, false, false, GTextAlignmentLeft  },
+  [INDICATOR_2] = { ARC_NE_START, ARC_NE_END, true,  true,  false, GTextAlignmentRight },
+  [INDICATOR_3] = { ARC_SW_START, ARC_SW_END, true,  false, true,  GTextAlignmentLeft  },
+  [INDICATOR_4] = { ARC_SE_START, ARC_SE_END, false, true,  true,  GTextAlignmentRight },
+};
 
-  int lo = MIN(k_arc_cfg[slot].start_deg, k_arc_cfg[slot].end_deg);
-  int hi = MAX(k_arc_cfg[slot].start_deg, k_arc_cfg[slot].end_deg);
-  GRect text_rect = PBL_IF_ROUND_ELSE(
-    text_rect_for_arc(center, rx, ry, lo, hi, slot),
-    GRect(
-      k_arc_cfg[slot].right
+static void update_arc_geometry_cache(Layer *layer) {
+  GRect bounds = layer_get_bounds(layer);
+  int arc_w = settings_indicator_width();
+  if (s_cached_arc_w == arc_w && grect_equal(&s_cached_bounds, &bounds)) return;
+
+  s_cached_arc_w = arc_w;
+  s_cached_bounds = bounds;
+  s_geo = gfx_calc_arc_geometry(layer, arc_w, ARC_EDGE);
+
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
+#if PBL_ROUND
+    int lo = MIN(k_arc_cfg[q].start_deg, k_arc_cfg[q].end_deg);
+    int hi = MAX(k_arc_cfg[q].start_deg, k_arc_cfg[q].end_deg);
+    s_text_rect[q] = text_rect_for_arc(s_geo.center, s_geo.rx, s_geo.ry, lo, hi, (IndicatorSlot)q);
+#else
+    s_text_rect[q] = GRect(
+      k_arc_cfg[q].right
         ? bounds.size.w - TEXT_W - EDGE_RIGHT - INNER_TEXT_PADDING
         : EDGE_LEFT + INNER_TEXT_PADDING,
-      k_arc_cfg[slot].bottom
+      k_arc_cfg[q].bottom
         ? bounds.size.h - TEXT_H - EDGE_BOTTOM - INNER_TEXT_PADDING
         : EDGE_TOP + INDICATOR_Y_OFFSET + INNER_TEXT_PADDING,
       TEXT_W, TEXT_H
-    )
-  );
-  draw_arc(ctx, arc_rect, center, rx, ry, lo, hi,
+    );
+#endif
+  }
+}
+
+static void draw_arc_indicator(GContext *ctx, IndicatorSlot slot) {
+  int lo = MIN(k_arc_cfg[slot].start_deg, k_arc_cfg[slot].end_deg);
+  int hi = MAX(k_arc_cfg[slot].start_deg, k_arc_cfg[slot].end_deg);
+  draw_arc(ctx, s_geo.arc_rect, s_geo.center, s_geo.rx, s_geo.ry, lo, hi,
            s_text[slot], s_pct[slot], s_color[slot], s_faded_color[slot],
-           k_arc_cfg[slot].reversed, text_rect, k_arc_cfg[slot].align);
+           k_arc_cfg[slot].reversed, s_text_rect[slot], k_arc_cfg[slot].align);
 }
 
 static void layer_update_proc(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
-  ArcGeometry geo = gfx_calc_arc_geometry(layer, settings_indicator_width(), ARC_EDGE);
+  update_arc_geometry_cache(layer);
 
   for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
-    draw_arc_indicator(ctx, geo.arc_rect, bounds, geo.center, geo.rx, geo.ry, (IndicatorSlot)q);
+    draw_arc_indicator(ctx, (IndicatorSlot)q);
   }
 
   int16_t center_y = bounds.size.h / 2;
@@ -307,6 +328,7 @@ void indicators_layer_create(Layer *root) {
     s_color[q]       = BAR_COLOR;
     s_faded_color[q] = gfx_fade_color(s_color[q], BACKGROUND_COLOR);
   }
+  s_cached_arc_w = -1;
   s_bottom_text[0] = '\0';
   s_layer = layer_create(bounds);
   layer_set_update_proc(s_layer, layer_update_proc);
@@ -319,6 +341,7 @@ void indicators_layer_create(Layer *root) {
 }
 
 void indicators_layer_resize(GRect bounds) {
+  s_cached_arc_w = -1;
   if (s_layer) {
     layer_set_frame(s_layer, bounds);
     layer_mark_dirty(s_layer);
@@ -326,6 +349,7 @@ void indicators_layer_resize(GRect bounds) {
 }
 
 void indicators_layer_apply_theme(void) {
+  s_cached_arc_w = -1;
   for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
     s_faded_color[q] = gfx_fade_color(s_color[q], BACKGROUND_COLOR);
   }

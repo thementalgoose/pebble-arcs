@@ -229,7 +229,7 @@ static void battery_handler(BatteryChargeState state) {
     date_layer_update_battery();
   }
   if (settings_dot_battery()) {
-    design_layer_apply_theme();
+    design_layer_update_battery();
   }
 }
 
@@ -238,9 +238,11 @@ static void bluetooth_handler(bool connected) {
 }
 
 static void health_handler(HealthEventType event, void *context) {
-  if (event == HealthEventMovementUpdate  ||
-      event == HealthEventHeartRateUpdate ||
-      event == HealthEventSignificantUpdate) {
+  if (event == HealthEventHeartRateUpdate) {
+    render_and_relayout(QUAD_CAT_HEALTH_HR, true);
+  } else if (event == HealthEventMovementUpdate) {
+    render_and_relayout(QUAD_CAT_HEALTH_ACTIVITY, true);
+  } else if (event == HealthEventSignificantUpdate) {
     render_and_relayout(QUAD_CAT_HEALTH, true);
   }
 }

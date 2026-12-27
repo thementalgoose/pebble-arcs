@@ -3,12 +3,14 @@
 #include "layers/indicators.h"
 
 enum {
-  QUAD_CAT_DATE    = 1 << 0,
-  QUAD_CAT_BATTERY = 1 << 1,
-  QUAD_CAT_HEALTH  = 1 << 2,
-  QUAD_CAT_WEATHER = 1 << 3,
-  QUAD_CAT_REMOTE  = 1 << 4,
-  QUAD_CAT_ALL     = 0x1F,
+  QUAD_CAT_DATE            = 1 << 0,
+  QUAD_CAT_BATTERY         = 1 << 1,
+  QUAD_CAT_HEALTH_HR       = 1 << 2,
+  QUAD_CAT_HEALTH_ACTIVITY = 1 << 3,
+  QUAD_CAT_HEALTH          = QUAD_CAT_HEALTH_HR | QUAD_CAT_HEALTH_ACTIVITY,
+  QUAD_CAT_WEATHER         = 1 << 4,
+  QUAD_CAT_REMOTE          = 1 << 5,
+  QUAD_CAT_ALL             = 0x3F,
 };
 
 // Load persisted indicator config (options, colours, bounds) from storage.

@@ -12,6 +12,7 @@ static char       s_date_buf[10];
 static int16_t    s_battery_line_w = 1;
 static int        s_last_yday = -1;
 static int        s_last_year = -1;
+static int        s_last_battery_pct = -1;
 
 static void update_battery_line_width(void) {
   if (!s_battery_layer || s_date_buf[0] == '\0') return;
@@ -100,15 +101,21 @@ void date_layer_create(Layer *root) {
 
   s_last_yday = -1;
   s_last_year = -1;
-  date_layer_resize(layer_get_unobstructed_bounds(root));
+  s_last_battery_pct = -1;
   date_layer_update_battery();
 }
 
 void date_layer_update_battery(void) {
   if (!s_battery_layer) return;
+  bool was_hidden = layer_get_hidden(s_battery_layer);
   bool show = settings_standalone_battery();
   layer_set_hidden(s_battery_layer, !show);
-  if (show) layer_mark_dirty(s_battery_layer);
+  if (!show) return;
+  int pct = CLAMP(battery_state_service_peek().charge_percent, 0, 100);
+  if (was_hidden || pct != s_last_battery_pct) {
+    s_last_battery_pct = pct;
+    layer_mark_dirty(s_battery_layer);
+  }
 }
 
 void date_layer_update(struct tm *t) {
@@ -131,6 +138,7 @@ void date_layer_update(struct tm *t) {
 void date_layer_apply_theme(void) {
   text_layer_set_text_color(s_dow_layer,  INDICATOR_TEXT_COLOR);
   text_layer_set_text_color(s_date_layer, INDICATOR_TEXT_COLOR);
+  s_last_battery_pct = -1;
   date_layer_update_battery();
 }
 

@@ -5,6 +5,7 @@
 #include "../settings.h"
 
 static Layer *s_design_layer;
+static int    s_last_dot_count = -1;
 
 #define CUTOFF_TO_PCT(c) ((int)((c) * 100 + 0.5))
 
@@ -41,10 +42,12 @@ static void design_layer_update_proc(Layer *layer, GContext *ctx) {
   int count = settings_dot_battery()
     ? battery_dot_count(battery_state_service_peek().charge_percent)
     : 3;
+  s_last_dot_count = count;
   draw_dots(ctx, geo.center, geo.rx, geo.ry, count);
 }
 
 void design_layer_create(Layer *root) {
+  s_last_dot_count = -1;
   GRect bounds = layer_get_unobstructed_bounds(root);
   s_design_layer = layer_create(bounds);
   layer_set_update_proc(s_design_layer, design_layer_update_proc);
@@ -59,7 +62,19 @@ void design_layer_resize(GRect bounds) {
 }
 
 void design_layer_apply_theme(void) {
+  s_last_dot_count = -1;
   if (s_design_layer) layer_mark_dirty(s_design_layer);
+}
+
+void design_layer_update_battery(void) {
+  if (!s_design_layer) return;
+  int count = settings_dot_battery()
+    ? battery_dot_count(battery_state_service_peek().charge_percent)
+    : 3;
+  if (count != s_last_dot_count) {
+    s_last_dot_count = count;
+    layer_mark_dirty(s_design_layer);
+  }
 }
 
 void design_layer_destroy(void) {

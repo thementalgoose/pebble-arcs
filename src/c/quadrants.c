@@ -93,10 +93,11 @@ static uint32_t category_for_option(int option) {
     case METRIC_BATTERY:
       return QUAD_CAT_BATTERY;
     case METRIC_HEART_RATE:
+      return QUAD_CAT_HEALTH_HR;
     case METRIC_STEPS:
     case METRIC_DISTANCE:
     case METRIC_CALORIES:
-      return QUAD_CAT_HEALTH;
+      return QUAD_CAT_HEALTH_ACTIVITY;
     case METRIC_TEMPERATURE:
     case METRIC_WEATHER_CONDITION:
       return QUAD_CAT_WEATHER;
@@ -152,7 +153,7 @@ bool quadrants_has_weather_metric(void) {
 
 bool quadrants_has_health_metric(void) {
   for (int i = 0; i < INDICATOR_COUNT; i++) {
-    if (category_for_option(s_options[i]) == QUAD_CAT_HEALTH) return true;
+    if (category_for_option(s_options[i]) & QUAD_CAT_HEALTH) return true;
   }
   return false;
 }

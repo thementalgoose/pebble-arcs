@@ -36,7 +36,10 @@ void gfx_draw_arc_band(GContext *ctx, GRect arc_rect, GPoint center,
     return;
   }
   if (angle_hi <= angle_lo) return;
-  const int steps = 16;
+  int32_t span = angle_hi - angle_lo;
+  int steps = (int)((span * 16 + DEG_TO_TRIGANGLE(50) / 2) / DEG_TO_TRIGANGLE(50));
+  if (steps < 2) steps = 2;
+  if (steps > 16) steps = 16;
   GPoint prev = gfx_ellipse_point(center, rx, ry, angle_lo);
   for (int i = 1; i <= steps; i++) {
     int32_t a = angle_lo + (angle_hi - angle_lo) * i / steps;

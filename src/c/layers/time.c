@@ -48,7 +48,6 @@ void time_layer_create(Layer *root) {
 
   s_last_hour = -1;
   s_last_min  = -1;
-  time_layer_resize(layer_get_unobstructed_bounds(root));
 }
 
 void time_layer_update(struct tm *t) {
