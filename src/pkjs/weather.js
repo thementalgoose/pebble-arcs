@@ -1,7 +1,14 @@
 function xhrRequest(url, type, callback) {
   var xhr = new XMLHttpRequest();
   xhr.onload = function() {
-    callback(this.responseText);
+    if (this.status >= 200 && this.status < 300) {
+      callback(this.responseText);
+    } else {
+      console.log('Weather HTTP error: ' + this.status);
+    }
+  };
+  xhr.onerror = function() {
+    console.log('Weather network error');
   };
   xhr.open(type, url);
   xhr.send();
@@ -29,8 +36,14 @@ function locationSuccess(pos) {
     '&current=temperature_2m,weather_code';
 
   xhrRequest(url, 'GET', function(responseText) {
-    console.log('Weather response: ' + responseText);
-    var json = JSON.parse(responseText);
+    var json;
+    try {
+      json = JSON.parse(responseText);
+    } catch (e) {
+      console.log('Weather JSON parse error: ' + e.message);
+      return;
+    }
+    if (!json || !json.current) return;
     var temperature = Math.round(json.current.temperature_2m);
     var condition = weatherCodeToCondition(json.current.weather_code);
 
@@ -49,7 +62,7 @@ function locationError(err) {
 function fetchWeather() {
   console.log('Fetching weather...');
   navigator.geolocation.getCurrentPosition(locationSuccess, locationError,
-    { timeout: 15000, maximumAge: 60000 });
+    { timeout: 15000, maximumAge: 300000 });
 }
 
 module.exports = {

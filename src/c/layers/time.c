@@ -7,6 +7,9 @@ static TextLayer *s_minutes_layer;
 static TextLayer *s_colon_layer;
 static char       s_hours_buf[3];
 static char       s_minutes_buf[3];
+static int        s_last_hour = -1;
+static int        s_last_min  = -1;
+static bool       s_last_is_24h = false;
 
 void time_layer_resize(GRect bounds) {
   if (!s_hours_layer || !s_minutes_layer || !s_colon_layer) return;
@@ -43,19 +46,28 @@ void time_layer_create(Layer *root) {
   text_layer_set_text(s_colon_layer, ":");
   layer_add_child(root, text_layer_get_layer(s_colon_layer));
 
+  s_last_hour = -1;
+  s_last_min  = -1;
   time_layer_resize(layer_get_unobstructed_bounds(root));
 }
 
 void time_layer_update(struct tm *t) {
   bool is_24h = clock_is_24h_style();
-  strftime(s_hours_buf,   sizeof(s_hours_buf),   is_24h ? "%H" : "%I", t);
-  // Strip leading zero for 12h format (e.g. "01" -> "1")
-  if (!is_24h && s_hours_buf[0] == '0') {
-    memmove(s_hours_buf, s_hours_buf + 1, sizeof(s_hours_buf) - 1);
+  if (t->tm_hour != s_last_hour || is_24h != s_last_is_24h) {
+    s_last_hour = t->tm_hour;
+    s_last_is_24h = is_24h;
+    strftime(s_hours_buf, sizeof(s_hours_buf), is_24h ? "%H" : "%I", t);
+    // Strip leading zero for 12h format (e.g. "01" -> "1")
+    if (!is_24h && s_hours_buf[0] == '0') {
+      memmove(s_hours_buf, s_hours_buf + 1, sizeof(s_hours_buf) - 1);
+    }
+    text_layer_set_text(s_hours_layer, s_hours_buf);
   }
-  strftime(s_minutes_buf, sizeof(s_minutes_buf),  "%M", t);
-  text_layer_set_text(s_hours_layer,   s_hours_buf);
-  text_layer_set_text(s_minutes_layer, s_minutes_buf);
+  if (t->tm_min != s_last_min) {
+    s_last_min = t->tm_min;
+    strftime(s_minutes_buf, sizeof(s_minutes_buf), "%M", t);
+    text_layer_set_text(s_minutes_layer, s_minutes_buf);
+  }
 }
 
 void time_layer_apply_theme(void) {

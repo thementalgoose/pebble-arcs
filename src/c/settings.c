@@ -91,9 +91,11 @@ uint32_t settings_handle_inbox(DictionaryIterator *iter) {
     Tuple *t = dict_find(iter, bool_defs[i].key);
     if (t) {
       bool val = (tuple_to_int(t) != 0);
-      *bool_defs[i].field = val;
-      persist_write_bool(bool_defs[i].key, val);
-      changed |= bool_defs[i].flag;
+      if (*bool_defs[i].field != val) {
+        *bool_defs[i].field = val;
+        persist_write_bool(bool_defs[i].key, val);
+        changed |= bool_defs[i].flag;
+      }
     }
   }
 
@@ -114,8 +116,10 @@ uint32_t settings_handle_inbox(DictionaryIterator *iter) {
   t = dict_find(iter, MESSAGE_KEY_WeatherUpdateInterval);
   if (t) {
     int interval = tuple_to_int(t);
-    s_cfg.weather_update_interval = interval;
-    persist_write_int(MESSAGE_KEY_WeatherUpdateInterval, interval);
+    if (s_cfg.weather_update_interval != interval) {
+      s_cfg.weather_update_interval = interval;
+      persist_write_int(MESSAGE_KEY_WeatherUpdateInterval, interval);
+    }
   }
 
   return changed;

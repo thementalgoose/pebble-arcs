@@ -11,6 +11,7 @@ static char   s_text[INDICATOR_ARC_COUNT][8];
 static char   s_bottom_text[64];
 static int    s_pct[INDICATOR_ARC_COUNT];
 static GColor s_color[INDICATOR_ARC_COUNT];
+static GColor s_faded_color[INDICATOR_ARC_COUNT];
 
 // Sweep animation state: s_pct is what is drawn, s_target is where it ends up.
 #define ANIM_DURATION_MS 300
@@ -96,7 +97,7 @@ static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg
 static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, int16_t ry,
                      int lo_deg, int hi_deg,
                      const char *text, int percent,
-                     GColor color, bool reversed,
+                     GColor color, GColor faded_color, bool reversed,
                      GRect text_rect, GTextAlignment text_alignment) {
   int32_t angle_lo   = DEG_TO_TRIGANGLE(lo_deg);
   int32_t angle_hi   = DEG_TO_TRIGANGLE(hi_deg);
@@ -117,7 +118,7 @@ static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, i
     gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
   } else {
     graphics_context_set_stroke_width(ctx, arc_w);
-    graphics_context_set_stroke_color(ctx, gfx_fade_color(color, BACKGROUND_COLOR));
+    graphics_context_set_stroke_color(ctx, faded_color);
     gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
   }
 
@@ -169,7 +170,7 @@ static void draw_arc_indicator(GContext *ctx, GRect arc_rect, GRect bounds,
     )
   );
   draw_arc(ctx, arc_rect, center, rx, ry, lo, hi,
-           s_text[slot], s_pct[slot], s_color[slot],
+           s_text[slot], s_pct[slot], s_color[slot], s_faded_color[slot],
            k_arc_cfg[slot].reversed, text_rect, k_arc_cfg[slot].align);
 }
 
@@ -217,7 +218,10 @@ void indicators_set(IndicatorSlot slot, const char *label, int percent, GColor c
     bool pct_changed = s_target[slot] != new_pct;
     snprintf(s_text[slot], sizeof(s_text[slot]), "%s", new_text);
     s_target[slot] = new_pct;
-    s_color[slot] = color;
+    if (s_color[slot].argb != color.argb) {
+      s_color[slot] = color;
+      s_faded_color[slot] = gfx_fade_color(color, BACKGROUND_COLOR);
+    }
     if (pct_changed && s_layer && settings_animate_indicators()) {
       start_sweep();
     } else {
@@ -297,10 +301,11 @@ void indicators_bottom_resize(GRect unobstructed_bounds, bool visible, bool anim
 void indicators_layer_create(Layer *root) {
   GRect bounds = layer_get_unobstructed_bounds(root);
   for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
-    s_text[q][0] = '\0';
-    s_pct[q]     = 0;
-    s_target[q]  = 0;
-    s_color[q]   = BAR_COLOR;
+    s_text[q][0]     = '\0';
+    s_pct[q]         = 0;
+    s_target[q]      = 0;
+    s_color[q]       = BAR_COLOR;
+    s_faded_color[q] = gfx_fade_color(s_color[q], BACKGROUND_COLOR);
   }
   s_bottom_text[0] = '\0';
   s_layer = layer_create(bounds);
@@ -321,8 +326,15 @@ void indicators_layer_resize(GRect bounds) {
 }
 
 void indicators_layer_apply_theme(void) {
+  for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
+    s_faded_color[q] = gfx_fade_color(s_color[q], BACKGROUND_COLOR);
+  }
   if (s_layer) layer_mark_dirty(s_layer);
   if (s_bottom_layer) layer_mark_dirty(s_bottom_layer);
+}
+
+void indicators_layer_mark_dirty(void) {
+  if (s_layer) layer_mark_dirty(s_layer);
 }
 
 void indicators_layer_destroy(void) {

@@ -15,6 +15,7 @@ void indicators_layer_create(Layer *root);
 void indicators_layer_resize(GRect bounds);
 void indicators_layer_destroy(void);
 void indicators_layer_apply_theme(void);
+void indicators_layer_mark_dirty(void);
 
 // Bind label text, arc fill percent (0–100), and arc colour to an arc indicator (1–4).
 void indicators_set(IndicatorSlot slot, const char *label, int percent, GColor color);

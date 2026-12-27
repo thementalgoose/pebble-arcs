@@ -47,12 +47,43 @@ void gfx_draw_arc_band(GContext *ctx, GRect arc_rect, GPoint center,
 }
 
 void gfx_draw_filled_triangle(GContext *ctx, GPoint origin, const GPoint points[3]) {
-  GPoint pts[3] = { points[0], points[1], points[2] };
-  GPathInfo info = { .num_points = 3, .points = pts };
-  GPath *path = gpath_create(&info);
-  gpath_move_to(path, origin);
-  gpath_draw_filled(ctx, path);
-  gpath_destroy(path);
+  GPoint p[3] = {
+    GPoint(origin.x + points[0].x, origin.y + points[0].y),
+    GPoint(origin.x + points[1].x, origin.y + points[1].y),
+    GPoint(origin.x + points[2].x, origin.y + points[2].y),
+  };
+  // Sort vertices by y ascending
+  for (int i = 0; i < 2; i++) {
+    for (int j = i + 1; j < 3; j++) {
+      if (p[j].y < p[i].y) {
+        GPoint tmp = p[i];
+        p[i] = p[j];
+        p[j] = tmp;
+      }
+    }
+  }
+  if (p[0].y == p[2].y) {
+    int16_t lx = p[0].x < p[1].x ? p[0].x : p[1].x;
+    if (p[2].x < lx) lx = p[2].x;
+    int16_t rx = p[0].x > p[1].x ? p[0].x : p[1].x;
+    if (p[2].x > rx) rx = p[2].x;
+    graphics_fill_rect(ctx, GRect(lx, p[0].y, rx - lx + 1, 1), 0, GCornerNone);
+    return;
+  }
+  for (int16_t y = p[0].y; y <= p[2].y; y++) {
+    int16_t xa = p[0].x + (int32_t)(p[2].x - p[0].x) * (y - p[0].y) / (p[2].y - p[0].y);
+    int16_t xb;
+    if (y < p[1].y && p[1].y > p[0].y) {
+      xb = p[0].x + (int32_t)(p[1].x - p[0].x) * (y - p[0].y) / (p[1].y - p[0].y);
+    } else if (p[2].y > p[1].y) {
+      xb = p[1].x + (int32_t)(p[2].x - p[1].x) * (y - p[1].y) / (p[2].y - p[1].y);
+    } else {
+      xb = p[1].x;
+    }
+    int16_t lx = xa < xb ? xa : xb;
+    int16_t rx = xa > xb ? xa : xb;
+    graphics_fill_rect(ctx, GRect(lx, y, rx - lx + 1, 1), 0, GCornerNone);
+  }
 }
 
 GColor gfx_fade_color(GColor color, GColor background) {
@@ -85,9 +116,9 @@ GColor gfx_fade_color(GColor color, GColor background) {
     ? (sizeof(k_dark_background_colors) / sizeof(k_dark_background_colors[0]))
     : (sizeof(k_light_background_colors) / sizeof(k_light_background_colors[0]));
 
-  uint8_t target_r = color.r / (dark_theme ? 1.5 : 0.5);
-  uint8_t target_g = color.g / (dark_theme ? 1.5 : 0.5);
-  uint8_t target_b = color.b / (dark_theme ? 1.5 : 0.5);
+  uint8_t target_r = dark_theme ? (color.r * 2 + 1) / 3 : (color.r * 2);
+  uint8_t target_g = dark_theme ? (color.g * 2 + 1) / 3 : (color.g * 2);
+  uint8_t target_b = dark_theme ? (color.b * 2 + 1) / 3 : (color.b * 2);
 
   GColor best_color = palette[0];
   uint32_t best_distance = UINT32_MAX;

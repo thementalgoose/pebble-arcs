@@ -19,13 +19,13 @@ static int s_cached_heart_rate = -1;
 // Remote slot persistence
 // ---------------------------------------------------------------------------
 
-void metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text) {
-  if (slot >= INDICATOR_COUNT) return;
+bool metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text) {
+  if (slot >= INDICATOR_COUNT) return false;
   char buf[64];
   snprintf(buf, sizeof(buf), "%s", text ? text : "");
 
   RemoteSlotData *d = &s_slot_data[slot];
-  if (d->type == type && d->value == value && strcmp(d->text, buf) == 0) return;
+  if (d->type == type && d->value == value && strcmp(d->text, buf) == 0) return false;
 
   d->type = type;
   d->value = value;
@@ -34,6 +34,7 @@ void metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, con
   persist_write_int(PERSIST_KEY_SLOT_TYPE_BASE + slot, (int)type);
   persist_write_int(PERSIST_KEY_SLOT_VAL_BASE + slot, value);
   persist_write_string(PERSIST_KEY_SLOT_TEXT_BASE + slot, buf);
+  return true;
 }
 
 void metrics_clear_slot_data(IndicatorSlot slot) {

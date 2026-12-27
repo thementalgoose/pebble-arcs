@@ -83,31 +83,62 @@ void quadrants_load(void) {
   }
 }
 
-void quadrants_render_all(void) {
+static uint32_t category_for_option(int option) {
+  switch (option) {
+    case METRIC_WEEK:
+    case METRIC_WEEKDAY:
+    case METRIC_MONTH:
+    case METRIC_DAY:
+      return QUAD_CAT_DATE;
+    case METRIC_BATTERY:
+      return QUAD_CAT_BATTERY;
+    case METRIC_HEART_RATE:
+    case METRIC_STEPS:
+    case METRIC_DISTANCE:
+    case METRIC_CALORIES:
+      return QUAD_CAT_HEALTH;
+    case METRIC_TEMPERATURE:
+    case METRIC_WEATHER_CONDITION:
+      return QUAD_CAT_WEATHER;
+    case METRIC_NONE:
+      return 0;
+    default:
+      return QUAD_CAT_REMOTE;
+  }
+}
+
+void quadrants_render_category(uint32_t category_mask) {
   for (int i = 0; i < INDICATOR_ARC_COUNT; i++) {
+    if ((category_for_option(s_options[i]) & category_mask) == 0) continue;
     IndicatorSlot slot = (IndicatorSlot)i;
     MetricResult r = metrics_fetch(slot, (MetricOption)s_options[i], s_min[i], s_max[i]);
     indicators_set(slot, r.label, r.percent, s_colors[i]);
   }
-  if (s_options[INDICATOR_5] != METRIC_NONE) {
+  if (s_options[INDICATOR_5] == METRIC_NONE) {
+    if (s_bottom_visible) {
+      s_bottom_visible = false;
+      indicators_set_bottom("");
+    }
+  } else if ((category_for_option(s_options[INDICATOR_5]) & category_mask) != 0) {
     MetricResult r = metrics_fetch(INDICATOR_5, (MetricOption)s_options[INDICATOR_5], s_min[INDICATOR_5], s_max[INDICATOR_5]);
     s_bottom_visible = !str_is_blank_or_placeholder(r.label);
     indicators_set_bottom(s_bottom_visible ? r.label : "");
-  } else {
-    s_bottom_visible = false;
-    indicators_set_bottom("");
   }
 }
 
-void quadrants_set_option(IndicatorSlot slot, int option) {
-  if (slot >= INDICATOR_COUNT) return;
+void quadrants_render_all(void) {
+  quadrants_render_category(QUAD_CAT_ALL);
+}
+
+bool quadrants_set_option(IndicatorSlot slot, int option) {
+  if (slot >= INDICATOR_COUNT) return false;
   SlotKeys keys = slot_keys_for(slot);
   if (!is_valid_option(slot, option)) option = keys.def_opt;
-  if (s_options[slot] != option) {
-    metrics_clear_slot_data(slot);
-  }
+  if (s_options[slot] == option) return false;
+  metrics_clear_slot_data(slot);
   s_options[slot] = option;
   persist_write_int(keys.opt_key, option);
+  return true;
 }
 
 bool quadrants_has_weather_metric(void) {
@@ -119,22 +150,42 @@ bool quadrants_has_weather_metric(void) {
   return false;
 }
 
-void quadrants_set_color(IndicatorSlot slot, GColor color) {
-  if (slot >= INDICATOR_ARC_COUNT) return;
+bool quadrants_has_health_metric(void) {
+  for (int i = 0; i < INDICATOR_COUNT; i++) {
+    if (category_for_option(s_options[i]) == QUAD_CAT_HEALTH) return true;
+  }
+  return false;
+}
+
+bool quadrants_has_battery_metric(void) {
+  for (int i = 0; i < INDICATOR_COUNT; i++) {
+    if (s_options[i] == METRIC_BATTERY) return true;
+  }
+  return false;
+}
+
+bool quadrants_set_color(IndicatorSlot slot, GColor color) {
+  if (slot >= INDICATOR_ARC_COUNT) return false;
+  if (s_colors[slot].argb == color.argb) return false;
   s_colors[slot] = color;
   persist_write_int(slot_keys_for(slot).col_key, color.argb);
+  return true;
 }
 
-void quadrants_set_min(IndicatorSlot slot, int min_val) {
-  if (slot >= INDICATOR_COUNT) return;
+bool quadrants_set_min(IndicatorSlot slot, int min_val) {
+  if (slot >= INDICATOR_COUNT) return false;
+  if (s_min[slot] == min_val) return false;
   s_min[slot] = min_val;
   persist_write_int(slot_keys_for(slot).min_key, min_val);
+  return true;
 }
 
-void quadrants_set_max(IndicatorSlot slot, int max_val) {
-  if (slot >= INDICATOR_COUNT) return;
+bool quadrants_set_max(IndicatorSlot slot, int max_val) {
+  if (slot >= INDICATOR_COUNT) return false;
+  if (s_max[slot] == max_val) return false;
   s_max[slot] = max_val;
   persist_write_int(slot_keys_for(slot).max_key, max_val);
+  return true;
 }
 
 bool quadrants_has_bottom_indicator(void) {
