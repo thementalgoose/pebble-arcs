@@ -82,6 +82,21 @@ void quadrants_load(void) {
   }
 }
 
+static bool is_bottom_label_visible(const char *label) {
+  if (!label) return false;
+  while (*label == ' ' || *label == '\t' || *label == '\n' || *label == '\r') {
+    label++;
+  }
+  if (*label == '\0') return false;
+  size_t len = strlen(label);
+  while (len > 0 && (label[len - 1] == ' ' || label[len - 1] == '\t' ||
+                     label[len - 1] == '\n' || label[len - 1] == '\r')) {
+    len--;
+  }
+  if (len == 1 && (label[0] == '-' || label[0] == '?')) return false;
+  return true;
+}
+
 void quadrants_render_all(void) {
   for (int i = 0; i < INDICATOR_ARC_COUNT; i++) {
     MetricResult r = metrics_fetch((MetricOption)s_options[i], s_min[i], s_max[i]);
@@ -89,7 +104,7 @@ void quadrants_render_all(void) {
   }
   if (s_options[INDICATOR_5] != METRIC_NONE) {
     MetricResult r = metrics_fetch((MetricOption)s_options[INDICATOR_5], s_min[INDICATOR_5], s_max[INDICATOR_5]);
-    s_bottom_visible = (r.label[0] != '\0' && strcmp(r.label, "-") != 0);
+    s_bottom_visible = is_bottom_label_visible(r.label);
     indicators_set_bottom(s_bottom_visible ? r.label : "");
   } else {
     s_bottom_visible = false;

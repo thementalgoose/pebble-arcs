@@ -215,7 +215,7 @@ function startSlot(n, fullLabel) {
         properties: [e.property],
         onData: function(u) {
           var inst = u && u.instances && u.instances[e.index];
-          emitSlot(n, comps.toDisplay(inst && inst.properties && inst.properties[e.property], !!fullLabel));
+          emitSlot(n, comps.toDisplay(inst && inst.properties && inst.properties[e.property], !!fullLabel, e.property));
         },
         onError: function(err) {
           console.log('Complication ' + n + ' error: ' + (err && err.code));
