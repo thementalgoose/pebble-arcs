@@ -1,8 +1,9 @@
 #include <pebble.h>
-#include <message_keys.auto.h>
-#include "indicators.h"
-#include "constants.h"
 #include <string.h>
+#include "indicators.h"
+#include "../constants.h"
+#include "../utils/gfx_utils.h"
+#include "../settings.h"
 
 static Layer *s_layer;
 static Layer *s_bottom_layer;
@@ -10,7 +11,6 @@ static char   s_text[INDICATOR_ARC_COUNT][8];
 static char   s_bottom_text[64];
 static int    s_pct[INDICATOR_ARC_COUNT];
 static GColor s_color[INDICATOR_ARC_COUNT];
-static int    s_indicator_width = -1;
 
 // Sweep animation state: s_pct is what is drawn, s_target is where it ends up.
 #define ANIM_DURATION_MS 300
@@ -18,12 +18,6 @@ static int        s_target[INDICATOR_ARC_COUNT];
 static int        s_from[INDICATOR_ARC_COUNT];
 static Animation *s_anim;
 static Animation *s_bottom_anim;
-
-static bool animate_enabled(void) {
-  return persist_exists(MESSAGE_KEY_AnimateIndicators)
-    ? persist_read_bool(MESSAGE_KEY_AnimateIndicators)
-    : false;
-}
 
 static void anim_update(Animation *anim, AnimationProgress progress) {
   for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
@@ -44,7 +38,6 @@ static const AnimationImplementation s_anim_impl = {
 };
 
 static void start_sweep(void) {
-  // Remember what is currently drawn: unscheduling snaps s_pct to the targets
   int drawn[INDICATOR_ARC_COUNT];
   for (int q = 0; q < INDICATOR_ARC_COUNT; q++) drawn[q] = s_pct[q];
   if (s_anim) animation_unschedule(s_anim);
@@ -61,116 +54,11 @@ static void start_sweep(void) {
   animation_schedule(s_anim);
 }
 
-void indicators_set_animated(bool animated) {
-  persist_write_bool(MESSAGE_KEY_AnimateIndicators, animated);
-  if (!animated && s_anim) animation_unschedule(s_anim);
-}
-
-int indicators_get_width(void) {
-  if (s_indicator_width < 0) {
-    s_indicator_width = persist_exists(MESSAGE_KEY_IndicatorWidth)
-      ? persist_read_int(MESSAGE_KEY_IndicatorWidth)
-      : DEFAULT_INDICATOR_WIDTH;
-    if (s_indicator_width < 1 || s_indicator_width >= 25) {
-      s_indicator_width = DEFAULT_INDICATOR_WIDTH;
-      persist_write_int(MESSAGE_KEY_IndicatorWidth, s_indicator_width);
-    }
-  }
-  return s_indicator_width;
-}
-
-int indicators_get_border(void) {
-  int width = indicators_get_width();
-  int border = (width * ARC_BORDER + DEFAULT_INDICATOR_WIDTH / 2) / DEFAULT_INDICATOR_WIDTH;
-  return (border < 1) ? 1 : border;
-}
-
-void indicators_set_width(int width) {
-  if (width < 1 || width >= 25) {
-    width = DEFAULT_INDICATOR_WIDTH;
-  }
-  if (s_indicator_width != width) {
-    s_indicator_width = width;
-    persist_write_int(MESSAGE_KEY_IndicatorWidth, width);
-    if (s_layer) layer_mark_dirty(s_layer);
-  }
-}
-
-static bool outlined_arcs_enabled(void) {
-  return persist_exists(MESSAGE_KEY_OutlinedArcs)
-    ? persist_read_bool(MESSAGE_KEY_OutlinedArcs)
-    : (PBL_IF_COLOR_ELSE(false, true));
-}
-
-static bool show_indicator_text_enabled(void) {
-  return persist_exists(MESSAGE_KEY_ShowIndicatorText)
-    ? persist_read_bool(MESSAGE_KEY_ShowIndicatorText)
-    : true;
-}
-
-static GColor fade_color(GColor color) {
-  #if PBL_COLOR
-  static const GColor k_light_background_colors[] = {
-    GColorCeleste,
-    GColorLightGray,
-    GColorPastelYellow,
-    GColorMintGreen,
-    GColorInchworm,
-    GColorIcterine,
-    GColorBabyBlueEyes,
-    GColorMintGreen,
-    GColorRichBrilliantLavender,
-    GColorMelon,
-  };
-
-  static const GColor k_dark_background_colors[] = {
-    GColorDarkGray,
-    GColorOxfordBlue,
-    GColorImperialPurple,
-    GColorDarkGreen,
-    GColorMidnightGreen,
-    GColorBulgarianRose,
-    GColorWindsorTan
-  };
-
-  const bool dark_theme = BACKGROUND_COLOR.argb == GColorBlack.argb;
-  const GColor *palette = dark_theme
-    ? k_dark_background_colors : k_light_background_colors;
-  size_t palette_count = dark_theme
-    ? (sizeof(k_dark_background_colors) / sizeof(k_dark_background_colors[0]))
-    : (sizeof(k_light_background_colors) / sizeof(k_light_background_colors[0]));
-
-  uint8_t target_r = color.r / (dark_theme ? 1.5 : 0.5);
-  uint8_t target_g = color.g / (dark_theme ? 1.5 : 0.5);
-  uint8_t target_b = color.b / (dark_theme ? 1.5 : 0.5);
-
-  GColor best_color = palette[0];
-  uint32_t best_distance = UINT32_MAX;
-
-  for (size_t i = 0; i < palette_count; i++) {
-    GColor candidate = palette[i];
-    uint32_t dr = (target_r > candidate.r) ? (target_r - candidate.r) : (candidate.r - target_r);
-    uint32_t dg = (target_g > candidate.g) ? (target_g - candidate.g) : (candidate.g - target_g);
-    uint32_t db = (target_b > candidate.b) ? (target_b - candidate.b) : (candidate.b - target_b);
-    uint32_t distance = dr * dr + dg * dg + db * db;
-    if (distance < best_distance) {
-      best_distance = distance;
-      best_color = candidate;
-    }
-  }
-
-  return best_color;
-#else
-  return color;
-#endif
-}
-
 // ---------------------------------------------------------------------------
 // Arc drawing helpers
 // ---------------------------------------------------------------------------
 
 #if PBL_ROUND
-// Returns a text rect positioned along the arc band for round displays.
 static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg, int hi_deg, IndicatorSlot slot) {
   int span = hi_deg - lo_deg;
   int mid_deg = (lo_deg + hi_deg) / 2;
@@ -185,14 +73,15 @@ static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg
     default: break;
   }
 
-  int32_t angle  = DEG_TO_TRIGANGLE(target_deg);
-  int     arc_w  = indicators_get_width();
-  int     arc_b  = indicators_get_border();
-  int     inset  = (arc_w / 2) + (arc_b / 2) + INDICATOR_TEXT_INSET;
+  int32_t angle   = DEG_TO_TRIGANGLE(target_deg);
+  int     arc_w   = settings_indicator_width();
+  int     arc_b   = settings_indicator_border();
+  int     inset   = (arc_w / 2) + (arc_b / 2) + INDICATOR_TEXT_INSET;
   int16_t text_rx = MAX(1, rx - inset - (TEXT_W / 2));
   int16_t text_ry = MAX(1, ry - inset - (TEXT_H / 2));
-  int16_t x = center.x + (int16_t)(sin_lookup(angle) * (int32_t)text_rx / TRIG_MAX_RATIO);
-  int16_t y = center.y - (int16_t)(cos_lookup(angle) * (int32_t)text_ry / TRIG_MAX_RATIO) - 3;
+  GPoint  pt      = gfx_ellipse_point(center, text_rx, text_ry, angle);
+  int16_t x = pt.x;
+  int16_t y = pt.y - 3;
   switch (slot) {
     case INDICATOR_1: x += INNER_TEXT_PADDING; y += INNER_TEXT_PADDING; break;
     case INDICATOR_2: x -= INNER_TEXT_PADDING; y += INNER_TEXT_PADDING; break;
@@ -204,34 +93,6 @@ static GRect text_rect_for_arc(GPoint center, int16_t rx, int16_t ry, int lo_deg
 }
 #endif
 
-static GPoint ellipse_point(GPoint center, int16_t rx, int16_t ry, int32_t angle) {
-  return GPoint(
-    center.x + (int16_t)(sin_lookup(angle) * (int32_t)rx / TRIG_MAX_RATIO),
-    center.y - (int16_t)(cos_lookup(angle) * (int32_t)ry / TRIG_MAX_RATIO)
-  );
-}
-
-static void draw_arc_band(GContext *ctx, GRect arc_rect, GPoint center,
-                          int16_t rx, int16_t ry, int32_t angle_lo, int32_t angle_hi) {
-  if (rx == ry) {
-    graphics_draw_arc(ctx, arc_rect, GOvalScaleModeFitCircle, angle_lo, angle_hi);
-    return;
-  }
-  if (angle_hi <= angle_lo) return;
-  const int steps = 16;
-  GPoint prev = ellipse_point(center, rx, ry, angle_lo);
-  for (int i = 1; i <= steps; i++) {
-    int32_t a = angle_lo + (angle_hi - angle_lo) * i / steps;
-    GPoint cur = ellipse_point(center, rx, ry, a);
-    graphics_draw_line(ctx, prev, cur);
-    prev = cur;
-  }
-}
-
-// Draws a dim background arc for the full span, then a coloured fill arc up to
-// `percent`, plus a text label. `reversed` makes the fill grow from the high
-// end toward the low end (used for NE/SW so arcs originate from the vertical
-// centre-line on both sides).
 static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, int16_t ry,
                      int lo_deg, int hi_deg,
                      const char *text, int percent,
@@ -243,42 +104,33 @@ static void draw_arc(GContext *ctx, GRect arc_rect, GPoint center, int16_t rx, i
     ? DEG_TO_TRIGANGLE(hi_deg - (hi_deg - lo_deg) * percent / 100)
     : DEG_TO_TRIGANGLE(lo_deg + (hi_deg - lo_deg) * percent / 100);
 
-  int arc_w = indicators_get_width();
-  int arc_b = indicators_get_border();
+  int arc_w = settings_indicator_width();
+  int arc_b = settings_indicator_border();
 
-  if (outlined_arcs_enabled()) {
+  if (settings_outlined_arcs()) {
     graphics_context_set_stroke_width(ctx, arc_w + arc_b);
     graphics_context_set_stroke_color(ctx, BAR_COLOR);
-    draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
+    gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
 
     graphics_context_set_stroke_width(ctx, arc_w);
     graphics_context_set_stroke_color(ctx, BACKGROUND_COLOR);
-    draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
-
-    if (percent > 0) {
-      graphics_context_set_stroke_color(ctx, color);
-      if (reversed) {
-        draw_arc_band(ctx, arc_rect, center, rx, ry, angle_fill, angle_hi);
-      } else {
-        draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_fill);
-      }
-    }
+    gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
   } else {
     graphics_context_set_stroke_width(ctx, arc_w);
-    graphics_context_set_stroke_color(ctx, fade_color(color));
-    draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
+    graphics_context_set_stroke_color(ctx, gfx_fade_color(color, BACKGROUND_COLOR));
+    gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_hi);
+  }
 
-    if (percent > 0) {
-      graphics_context_set_stroke_color(ctx, color);
-      if (reversed) {
-        draw_arc_band(ctx, arc_rect, center, rx, ry, angle_fill, angle_hi);
-      } else {
-        draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_fill);
-      }
+  if (percent > 0) {
+    graphics_context_set_stroke_color(ctx, color);
+    if (reversed) {
+      gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_fill, angle_hi);
+    } else {
+      gfx_draw_arc_band(ctx, arc_rect, center, rx, ry, angle_lo, angle_fill);
     }
   }
 
-  if (show_indicator_text_enabled()) {
+  if (settings_show_indicator_text()) {
     graphics_context_set_text_color(ctx, INDICATOR_TEXT_COLOR);
     graphics_draw_text(ctx, text, INDICATOR_FONT,
                        text_rect, GTextOverflowModeTrailingEllipsis,
@@ -322,66 +174,29 @@ static void draw_arc_indicator(GContext *ctx, GRect arc_rect, GRect bounds,
 }
 
 static void layer_update_proc(Layer *layer, GContext *ctx) {
-  GRect   bounds   = layer_get_bounds(layer);
-  Window *win      = layer_get_window(layer);
-  int16_t full_h   = win ? layer_get_bounds(window_get_root_layer(win)).size.h : bounds.size.h;
-  GPoint  center   = grect_center_point(&bounds);
-  int     arc_w    = indicators_get_width();
-  int     inset    = (arc_w / 2) + ARC_EDGE;
-  int16_t rx       = MAX(1, (bounds.size.w / 2) - inset);
-  int16_t v_pad    = (bounds.size.h < full_h) ? ((arc_w / 2) + 2) : MAX(inset, (full_h / 2) - rx);
-  int16_t top_y    = v_pad;
-  int16_t bottom_y = MAX(top_y + 2, bounds.size.h - v_pad);
-  int16_t ry       = (bottom_y - top_y) / 2;
-  GPoint  arc_ctr  = GPoint(center.x, top_y + ry);
-  GRect   arc_rect = GRect(center.x - rx, top_y, rx * 2, bottom_y - top_y);
+  GRect bounds = layer_get_bounds(layer);
+  ArcGeometry geo = gfx_calc_arc_geometry(layer, settings_indicator_width(), ARC_EDGE);
 
   for (int q = 0; q < INDICATOR_ARC_COUNT; q++) {
-    draw_arc_indicator(ctx, arc_rect, bounds, arc_ctr, rx, ry, (IndicatorSlot)q);
+    draw_arc_indicator(ctx, geo.arc_rect, bounds, geo.center, geo.rx, geo.ry, (IndicatorSlot)q);
   }
 
-  // Right triangle: Quiet time indicator (when quiet time is active and enabled)
-  bool quiet_enabled = persist_exists(MESSAGE_KEY_QuietTimeIndicator)
-    ? persist_read_bool(MESSAGE_KEY_QuietTimeIndicator) : true;
-  bool quiet_active = quiet_time_is_active() && quiet_enabled;
-  if (quiet_active) {
-    graphics_context_set_fill_color(ctx, INDICATOR_TEXT_COLOR);
-    int16_t center_y = bounds.size.h / 2;
-    int16_t tri_h = PBL_IF_ROUND_ELSE(12, 10);
-    int16_t tri_w = (tri_h * 3) / 4;
+  int16_t center_y = bounds.size.h / 2;
+  int16_t tri_h = PBL_IF_ROUND_ELSE(12, 10);
+  int16_t tri_w = (tri_h * 3) / 4;
 
-    // Right triangle: tip at the right screen edge, base points inward
-    GPoint right_points[3] = {
-      {-tri_w, 0},
-      {0, -tri_h},
-      {0, tri_h},
-    };
-    GPathInfo right_info = { .num_points = 3, .points = right_points };
-    GPath *right_path = gpath_create(&right_info);
-    gpath_move_to(right_path, GPoint(bounds.size.w - 1, center_y));
-    gpath_draw_filled(ctx, right_path);
-    gpath_destroy(right_path);
+  // Right triangle: Quiet time indicator
+  if (quiet_time_is_active() && settings_quiet_time_indicator()) {
+    graphics_context_set_fill_color(ctx, INDICATOR_TEXT_COLOR);
+    const GPoint right_pts[3] = { {-tri_w, 0}, {0, -tri_h}, {0, tri_h} };
+    gfx_draw_filled_triangle(ctx, GPoint(bounds.size.w - 1, center_y), right_pts);
   }
 
-  // Left triangle: Disconnection indicator (when disconnected and enabled)
-  bool disconnect_enabled = persist_exists(MESSAGE_KEY_DisconnectIndicator)
-    ? persist_read_bool(MESSAGE_KEY_DisconnectIndicator) : true;
-  bool connected = connection_service_peek_pebble_app_connection();
-  if (!connected && disconnect_enabled) {
+  // Left triangle: Disconnection indicator
+  if (!connection_service_peek_pebble_app_connection() && settings_disconnect_indicator()) {
     graphics_context_set_fill_color(ctx, INDICATOR_TEXT_COLOR);
-    int16_t center_y = bounds.size.h / 2;
-    int16_t tri_h = PBL_IF_ROUND_ELSE(12, 10);
-    int16_t tri_w = (tri_h * 3) / 4;
-    GPoint left_points[3] = {
-      {tri_w, 0},
-      {0, -tri_h},
-      {0, tri_h},
-    };
-    GPathInfo left_info = { .num_points = 3, .points = left_points };
-    GPath *left_path = gpath_create(&left_info);
-    gpath_move_to(left_path, GPoint(0, center_y));
-    gpath_draw_filled(ctx, left_path);
-    gpath_destroy(left_path);
+    const GPoint left_pts[3] = { {tri_w, 0}, {0, -tri_h}, {0, tri_h} };
+    gfx_draw_filled_triangle(ctx, GPoint(0, center_y), left_pts);
   }
 }
 
@@ -394,15 +209,16 @@ void indicators_set(IndicatorSlot slot, const char *label, int percent, GColor c
   char new_text[sizeof(s_text[slot])];
   snprintf(new_text, sizeof(new_text), "%s", label);
   int new_pct = CLAMP(percent, 0, 100);
-  GColor new_color = color;
 
-  bool changed = (strcmp(s_text[slot], new_text) != 0) || (s_target[slot] != new_pct) || (s_color[slot].argb != new_color.argb);
+  bool changed = (strcmp(s_text[slot], new_text) != 0) ||
+                 (s_target[slot] != new_pct) ||
+                 (s_color[slot].argb != color.argb);
   if (changed) {
     bool pct_changed = s_target[slot] != new_pct;
     snprintf(s_text[slot], sizeof(s_text[slot]), "%s", new_text);
     s_target[slot] = new_pct;
-    s_color[slot] = new_color;
-    if (pct_changed && s_layer && animate_enabled()) {
+    s_color[slot] = color;
+    if (pct_changed && s_layer && settings_animate_indicators()) {
       start_sweep();
     } else {
       if (s_anim) animation_unschedule(s_anim);

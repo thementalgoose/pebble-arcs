@@ -2,66 +2,42 @@
 #include <string.h>
 #include "metrics.h"
 #include "constants.h"
+#include "settings.h"
+#include "utils/utils.h"
 #include "weather.h"
 
+typedef struct {
+  SlotDataType type;
+  int          value;
+  char         text[64];
+} RemoteSlotData;
+
+static RemoteSlotData s_slot_data[INDICATOR_COUNT];
 static int s_cached_heart_rate = -1;
-static int s_phone_battery = -1;
 
-static int  s_comp_pct[COMPLICATION_SLOTS + 1];
-static char s_comp_label[COMPLICATION_SLOTS + 1][64];
+// ---------------------------------------------------------------------------
+// Remote slot persistence
+// ---------------------------------------------------------------------------
 
-static int  s_display_plugin_pct[DISPLAY_PLUGIN_SLOTS];
-static char s_display_plugin_label[DISPLAY_PLUGIN_SLOTS][64];
-
-static int  s_plugin_temp[PLUGIN_TEMP_SLOTS];
-static bool s_plugin_temp_valid[PLUGIN_TEMP_SLOTS];
-
-static void set_display_slot(int *pct_out, char *label_out, size_t label_sz,
-                             uint32_t pct_key, uint32_t label_key,
-                             int percent, const char *label) {
-  if (percent > 100) percent = 100;
-  if (percent < COMPLICATION_NO_PERMISSION) percent = COMPLICATION_UNSUPPORTED;
+void metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text) {
+  if (slot >= INDICATOR_COUNT) return;
   char buf[64];
-  snprintf(buf, sizeof(buf), "%s", label ? label : "");
-  if (*pct_out == percent && strcmp(label_out, buf) == 0) return;
-  *pct_out = percent;
-  snprintf(label_out, label_sz, "%s", buf);
-  persist_write_int(pct_key, percent);
-  persist_write_string(label_key, buf);
+  snprintf(buf, sizeof(buf), "%s", text ? text : "");
+
+  RemoteSlotData *d = &s_slot_data[slot];
+  if (d->type == type && d->value == value && strcmp(d->text, buf) == 0) return;
+
+  d->type = type;
+  d->value = value;
+  snprintf(d->text, sizeof(d->text), "%s", buf);
+
+  persist_write_int(PERSIST_KEY_SLOT_TYPE_BASE + slot, (int)type);
+  persist_write_int(PERSIST_KEY_SLOT_VAL_BASE + slot, value);
+  persist_write_string(PERSIST_KEY_SLOT_TEXT_BASE + slot, buf);
 }
 
-void metrics_set_complication(int slot, int percent, const char *label) {
-  if (slot < 1 || slot > COMPLICATION_SLOTS) return;
-  set_display_slot(&s_comp_pct[slot], s_comp_label[slot], sizeof(s_comp_label[slot]),
-                   PERSIST_KEY_COMPLICATION_PCT_BASE + slot,
-                   PERSIST_KEY_COMPLICATION_LABEL_BASE + slot,
-                   percent, label);
-}
-
-void metrics_set_display_plugin(int idx, int percent, const char *label) {
-  if (idx < 0 || idx >= DISPLAY_PLUGIN_SLOTS) return;
-  set_display_slot(&s_display_plugin_pct[idx], s_display_plugin_label[idx],
-                   sizeof(s_display_plugin_label[idx]),
-                   PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE + idx,
-                   PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE + idx,
-                   percent, label);
-}
-
-void metrics_set_plugin_temperature(int idx, int temp_c) {
-  if (idx < 0 || idx >= PLUGIN_TEMP_SLOTS) return;
-  bool valid = temp_c > PLUGIN_TEMP_UNAVAILABLE;
-  if (s_plugin_temp_valid[idx] == valid && (!valid || s_plugin_temp[idx] == temp_c)) return;
-  s_plugin_temp_valid[idx] = valid;
-  s_plugin_temp[idx] = valid ? temp_c : PLUGIN_TEMP_UNAVAILABLE;
-  persist_write_int(PERSIST_KEY_PLUGIN_TEMP_BASE + idx, s_plugin_temp[idx]);
-}
-
-void metrics_set_phone_battery(int percent) {
-  if (percent > 100) percent = 100;
-  if (percent < 0) percent = -1;
-  if (percent == s_phone_battery) return;
-  s_phone_battery = percent;
-  persist_write_int(PERSIST_KEY_CACHED_PHONE_BATTERY, percent);
+void metrics_clear_slot_data(IndicatorSlot slot) {
+  metrics_set_slot_data(slot, SLOT_DATA_UNAVAILABLE, 0, "");
 }
 
 static void metrics_cache_heart_rate(int bpm) {
@@ -70,51 +46,31 @@ static void metrics_cache_heart_rate(int bpm) {
   persist_write_int(PERSIST_KEY_CACHED_HEART_RATE, bpm);
 }
 
-static void restore_display_slot(int *pct_out, char *label_out, size_t label_sz,
-                                 uint32_t pct_key, uint32_t label_key) {
-  *pct_out = COMPLICATION_UNSUPPORTED;
-  snprintf(label_out, label_sz, "-");
-  if (persist_exists(pct_key) && persist_exists(label_key)) {
-    *pct_out = persist_read_int(pct_key);
-    persist_read_string(label_key, label_out, label_sz);
-  }
-}
-
 void metrics_restore_cached_values(void) {
-  for (int s = 1; s <= COMPLICATION_SLOTS; s++) {
-    restore_display_slot(&s_comp_pct[s], s_comp_label[s], sizeof(s_comp_label[s]),
-                         PERSIST_KEY_COMPLICATION_PCT_BASE + s,
-                         PERSIST_KEY_COMPLICATION_LABEL_BASE + s);
-  }
-  for (int i = 0; i < DISPLAY_PLUGIN_SLOTS; i++) {
-    restore_display_slot(&s_display_plugin_pct[i], s_display_plugin_label[i],
-                         sizeof(s_display_plugin_label[i]),
-                         PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE + i,
-                         PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE + i);
-  }
-  for (int i = 0; i < PLUGIN_TEMP_SLOTS; i++) {
-    s_plugin_temp_valid[i] = false;
-    s_plugin_temp[i] = PLUGIN_TEMP_UNAVAILABLE;
-    if (persist_exists(PERSIST_KEY_PLUGIN_TEMP_BASE + i)) {
-      int stored = persist_read_int(PERSIST_KEY_PLUGIN_TEMP_BASE + i);
-      if (stored > PLUGIN_TEMP_UNAVAILABLE) {
-        s_plugin_temp[i] = stored;
-        s_plugin_temp_valid[i] = true;
+  for (int i = 0; i < INDICATOR_COUNT; i++) {
+    RemoteSlotData *d = &s_slot_data[i];
+    d->type = SLOT_DATA_UNAVAILABLE;
+    d->value = 0;
+    d->text[0] = '\0';
+
+    if (persist_exists(PERSIST_KEY_SLOT_TYPE_BASE + i)) {
+      int t = persist_read_int(PERSIST_KEY_SLOT_TYPE_BASE + i);
+      if (t >= SLOT_DATA_UNAVAILABLE && t <= SLOT_DATA_BOOL) {
+        d->type = (SlotDataType)t;
+      }
+      d->value = persist_read_int_default(PERSIST_KEY_SLOT_VAL_BASE + i, 0);
+      if (persist_exists(PERSIST_KEY_SLOT_TEXT_BASE + i)) {
+        persist_read_string(PERSIST_KEY_SLOT_TEXT_BASE + i, d->text, sizeof(d->text));
       }
     }
   }
-  if (persist_exists(PERSIST_KEY_CACHED_PHONE_BATTERY)) {
-    int stored = persist_read_int(PERSIST_KEY_CACHED_PHONE_BATTERY);
-    s_phone_battery = (stored >= 0 && stored <= 100) ? stored : -1;
-  }
-  if (persist_exists(PERSIST_KEY_CACHED_HEART_RATE)) {
-    int stored = persist_read_int(PERSIST_KEY_CACHED_HEART_RATE);
-    s_cached_heart_rate = (stored > 0) ? stored : -1;
-  }
+
+  int stored_hr = persist_read_int_default(PERSIST_KEY_CACHED_HEART_RATE, -1);
+  s_cached_heart_rate = (stored_hr > 0) ? stored_hr : -1;
 }
 
 // ---------------------------------------------------------------------------
-// Health helpers
+// Health & formatting helpers
 // ---------------------------------------------------------------------------
 
 static int health_sum_today(HealthMetric metric) {
@@ -131,41 +87,48 @@ static int health_peek_current(HealthMetric metric) {
     ? (int)health_service_peek_current_value(metric) : -1;
 }
 
-// ---------------------------------------------------------------------------
-// Fetch
-// ---------------------------------------------------------------------------
-
-static int percent_in_range(int value, int min_val, int max_val) {
-  int range = max_val - min_val;
-  if (range <= 0) return 0;
-  return CLAMP((value - min_val) * 100 / range, 0, 100);
-}
-
-static void fetch_display_slot(MetricResult *r, int pct, const char *label) {
-  if (label[0] != '\0') {
-    snprintf(r->label, sizeof(r->label), "%s", label);
-  }
-  r->percent = (pct >= 0) ? CLAMP(pct, 0, 100) : 0;
-}
-
-static int display_plugin_index(MetricOption option) {
-  if (option >= METRIC_PHONE_CELL && option <= METRIC_PHONE_MOBILE_DATA) {
-    return (int)option - METRIC_PHONE_CELL;
-  }
-  if (option >= METRIC_PLUGIN_CONDITION && option <= METRIC_PLUGIN_CONDITION_CODE) {
-    return 10 + ((int)option - METRIC_PLUGIN_CONDITION);
-  }
-  return 3 + ((int)option - METRIC_MUSIC_PLAYING);
-}
-
 static void format_temperature(MetricResult *r, int temp_c, int min_val, int max_val) {
-  bool celsius = weather_get_use_celsius();
+  bool celsius = settings_weather_use_celsius();
   int temp = celsius ? temp_c : (temp_c * 9 / 5 + 32);
   snprintf(r->label, sizeof(r->label), "%d%s", temp, celsius ? "°C" : "°F");
   r->percent = percent_in_range(temp, min_val, max_val);
 }
 
-MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
+static void format_remote_slot(MetricResult *r, IndicatorSlot slot, int min_val, int max_val) {
+  if (slot >= INDICATOR_COUNT) return;
+  const RemoteSlotData *d = &s_slot_data[slot];
+
+  switch (d->type) {
+    case SLOT_DATA_NUMBER:
+      format_compact_number(r->label, sizeof(r->label), d->value, d->text);
+      r->percent = percent_in_range(d->value, min_val, max_val);
+      break;
+    case SLOT_DATA_TEMP_C:
+      format_temperature(r, d->value, min_val, max_val);
+      break;
+    case SLOT_DATA_PERCENT:
+      if (d->text[0] != '\0') {
+        snprintf(r->label, sizeof(r->label), "%s", d->text);
+      }
+      r->percent = CLAMP(d->value, 0, 100);
+      break;
+    case SLOT_DATA_BOOL:
+      snprintf(r->label, sizeof(r->label), "%s",
+               d->text[0] != '\0' ? d->text : (d->value ? "On" : "Off"));
+      r->percent = d->value ? 100 : 0;
+      break;
+    case SLOT_DATA_UNAVAILABLE:
+    case SLOT_DATA_NO_PERMISSION:
+    default:
+      break;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fetch
+// ---------------------------------------------------------------------------
+
+MetricResult metrics_fetch(IndicatorSlot slot, MetricOption option, int min_val, int max_val) {
   MetricResult r;
   snprintf(r.label, sizeof(r.label), "-");
   r.percent = 0;
@@ -183,7 +146,6 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
       int wday = localtime(&now)->tm_wday;
       static const char *day_labels[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
       snprintf(r.label, sizeof(r.label), "%s", day_labels[wday]);
-      // Week starts Monday: Mon=1/7 ... Sat=6/7, Sun=7/7
       int day_of_week = (wday == 0) ? 7 : wday;
       r.percent = percent_in_range(day_of_week, min_val, max_val);
       break;
@@ -208,38 +170,6 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
       r.percent = percent_in_range(state.charge_percent, min_val, max_val);
       break;
     }
-    case METRIC_PHONE_BATTERY: {
-      if (s_phone_battery >= 0) {
-        snprintf(r.label, sizeof(r.label), "%d%%", s_phone_battery);
-        r.percent = percent_in_range(s_phone_battery, min_val, max_val);
-      }
-      break;
-    }
-    case METRIC_COMPLICATION_1:
-    case METRIC_COMPLICATION_2:
-    case METRIC_COMPLICATION_3:
-    case METRIC_COMPLICATION_4:
-    case METRIC_COMPLICATION_5: {
-      int slot = (int)option - METRIC_COMPLICATION_1 + 1;
-      fetch_display_slot(&r, s_comp_pct[slot], s_comp_label[slot]);
-      break;
-    }
-    case METRIC_PHONE_CELL:
-    case METRIC_PHONE_WIFI:
-    case METRIC_PHONE_MOBILE_DATA:
-    case METRIC_MUSIC_PLAYING:
-    case METRIC_MUSIC_TITLE:
-    case METRIC_MUSIC_ARTIST:
-    case METRIC_MUSIC_ALBUM:
-    case METRIC_NOTIF_NAME:
-    case METRIC_NOTIF_BODY:
-    case METRIC_NOTIF_APP:
-    case METRIC_PLUGIN_CONDITION:
-    case METRIC_PLUGIN_CONDITION_CODE: {
-      int idx = display_plugin_index(option);
-      fetch_display_slot(&r, s_display_plugin_pct[idx], s_display_plugin_label[idx]);
-      break;
-    }
     case METRIC_HEART_RATE: {
       int bpm = health_peek_current(HealthMetricHeartRateBPM);
       if (bpm > 0) {
@@ -247,25 +177,22 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
       } else if (s_cached_heart_rate > 0) {
         bpm = s_cached_heart_rate;
       }
-      bool has_hr = bpm > 0;
-      snprintf(r.label, sizeof(r.label), has_hr ? "%d" : "-", bpm);
-      r.percent = has_hr ? percent_in_range(bpm, min_val, max_val) : 0;
+      if (bpm > 0) {
+        snprintf(r.label, sizeof(r.label), "%d", bpm);
+        r.percent = percent_in_range(bpm, min_val, max_val);
+      }
       break;
     }
     case METRIC_STEPS: {
       int steps = health_sum_today(HealthMetricStepCount);
-      if (steps > 9999) {
-        snprintf(r.label, sizeof(r.label), "%dk", (steps + 500) / 1000);
-      } else {
-        snprintf(r.label, sizeof(r.label), "%d", steps);
-      }
+      format_compact_number(r.label, sizeof(r.label), steps, "");
       r.percent = percent_in_range(steps, min_val, max_val);
       break;
     }
     case METRIC_DISTANCE: {
       int meters = health_sum_today(HealthMetricWalkedDistanceMeters);
       if (meters > 9999) {
-        snprintf(r.label, sizeof(r.label), "%dk", (meters + 500) / 1000);
+        format_compact_number(r.label, sizeof(r.label), meters, "");
       } else if (meters >= 1000) {
         snprintf(r.label, sizeof(r.label), "%d.%dk", meters / 1000, (meters % 1000) / 100);
       } else {
@@ -276,28 +203,13 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
     }
     case METRIC_CALORIES: {
       int kcal = health_sum_today(HealthMetricActiveKCalories);
-      if (kcal > 9999) {
-        snprintf(r.label, sizeof(r.label), "%dk", (kcal + 500) / 1000);
-      } else {
-        snprintf(r.label, sizeof(r.label), "%d", kcal);
-      }
+      format_compact_number(r.label, sizeof(r.label), kcal, "");
       r.percent = percent_in_range(kcal, min_val, max_val);
       break;
     }
     case METRIC_TEMPERATURE: {
       if (weather_has_temperature_data()) {
         format_temperature(&r, weather_get_temperature(), min_val, max_val);
-      }
-      break;
-    }
-    case METRIC_PLUGIN_TEMPERATURE:
-    case METRIC_PLUGIN_FEELS_LIKE:
-    case METRIC_PLUGIN_HIGH:
-    case METRIC_PLUGIN_LOW:
-    case METRIC_PLUGIN_HOURLY_TEMP: {
-      int idx = (int)option - METRIC_PLUGIN_TEMPERATURE;
-      if (s_plugin_temp_valid[idx]) {
-        format_temperature(&r, s_plugin_temp[idx], min_val, max_val);
       }
       break;
     }
@@ -310,16 +222,35 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
         if (cond >= 0 && cond <= 7) {
           snprintf(r.label, sizeof(r.label), "%s", condition_labels[cond]);
           r.percent = percent_in_range(7 - cond, min_val, max_val);
-        } else {
-          snprintf(r.label, sizeof(r.label), "-");
-          r.percent = 0;
         }
-      } else {
-        snprintf(r.label, sizeof(r.label), "-");
-        r.percent = 0;
       }
       break;
     }
+    case METRIC_PHONE_BATTERY:
+    case METRIC_COMPLICATION_1:
+    case METRIC_COMPLICATION_2:
+    case METRIC_COMPLICATION_3:
+    case METRIC_COMPLICATION_4:
+    case METRIC_COMPLICATION_5:
+    case METRIC_PHONE_CELL:
+    case METRIC_PHONE_WIFI:
+    case METRIC_PHONE_MOBILE_DATA:
+    case METRIC_PLUGIN_TEMPERATURE:
+    case METRIC_PLUGIN_FEELS_LIKE:
+    case METRIC_PLUGIN_HIGH:
+    case METRIC_PLUGIN_LOW:
+    case METRIC_PLUGIN_HOURLY_TEMP:
+    case METRIC_MUSIC_PLAYING:
+    case METRIC_MUSIC_TITLE:
+    case METRIC_MUSIC_ARTIST:
+    case METRIC_MUSIC_ALBUM:
+    case METRIC_NOTIF_NAME:
+    case METRIC_NOTIF_BODY:
+    case METRIC_NOTIF_APP:
+    case METRIC_PLUGIN_CONDITION:
+    case METRIC_PLUGIN_CONDITION_CODE:
+      format_remote_slot(&r, slot, min_val, max_val);
+      break;
     default:
       break;
   }

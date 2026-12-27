@@ -1,24 +1,16 @@
 #include <pebble.h>
 #include <message_keys.auto.h>
 #include "constants.h"
-#include "date.h"
-#include "design.h"
-#include "indicators.h"
+#include "layers/date.h"
+#include "layers/design.h"
+#include "layers/indicators.h"
 #include "metrics.h"
+#include "migration.h"
 #include "quadrants.h"
-#include "time.h"
+#include "settings.h"
+#include "layers/time.h"
+#include "utils/utils.h"
 #include "weather.h"
-
-// ---------------------------------------------------------------------------
-// Theme colour globals (declared extern in constants.h, used across modules)
-// ---------------------------------------------------------------------------
-GColor g_color_background;
-GColor g_color_bar;
-GColor g_color_hour;
-GColor g_color_minute;
-GColor g_color_indicator;
-GColor g_color_battery_bg;
-GColor g_color_battery_fg;
 
 static Window *s_window;
 
@@ -49,81 +41,25 @@ static void render_and_relayout(bool allow_anim) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Theme
-// ---------------------------------------------------------------------------
-
-static void theme_apply(bool dark) {
-  persist_write_bool(MESSAGE_KEY_DarkTheme, dark);
-  if (dark) {
-    g_color_background = GColorBlack;
-    g_color_bar        = GColorWhite;
-    g_color_hour       = GColorWhite;
-    g_color_minute     = GColorLightGray;
-    g_color_indicator  = GColorWhite;
-    g_color_battery_bg = GColorDarkGray;
-    g_color_battery_fg = GColorLightGray;
-  } else {
-    g_color_background = GColorWhite;
-    g_color_bar        = GColorBlack;
-    g_color_hour       = GColorBlack;
-    g_color_minute     = GColorDarkGray;
-    g_color_indicator  = GColorBlack;
-    g_color_battery_bg = GColorLightGray;
-    g_color_battery_fg = GColorDarkGray;
-  }
-  if (s_window && window_is_loaded(s_window)) {
-    window_set_background_color(s_window, g_color_background);
-    time_layer_apply_theme();
-    date_layer_apply_theme();
-    design_layer_apply_theme();
-    indicators_layer_apply_theme();
-  }
-}
-
-// ---------------------------------------------------------------------------
-// App message
-// ---------------------------------------------------------------------------
-
-// The config page may send any field as CSTRING rather than INT depending on the control
-// type (select, input). Parse whichever representation actually arrived.
-static int tuple_int(const Tuple *t) {
-  if (t->type == TUPLE_CSTRING) return atoi(t->value->cstring);
-  switch (t->length) {
-    case 1:  return (int)t->value->int8;
-    case 2:  return (int)t->value->int16;
-    default: return (int)t->value->int32;
-  }
-}
-
-// Signed variant: handles int8/int16/int32 lengths for values that can be
-// negative (e.g. temperatures below 0). JS packs small integers as int8.
-static int tuple_signed_int(const Tuple *t) {
-  if (t->type == TUPLE_CSTRING) return atoi(t->value->cstring);
-  switch (t->length) {
-    case 1:  return (int)t->value->int8;
-    case 2:  return (int)t->value->int16;
-    default: return (int)t->value->int32;
-  }
+static void apply_theme_to_window(void) {
+  if (!s_window || !window_is_loaded(s_window)) return;
+  window_set_background_color(s_window, g_color_background);
+  time_layer_apply_theme();
+  date_layer_apply_theme();
+  design_layer_apply_theme();
+  indicators_layer_apply_theme();
 }
 
 // ---------------------------------------------------------------------------
 // Weather helpers
 // ---------------------------------------------------------------------------
 
-static int weather_update_interval(void) {
-  return persist_exists(MESSAGE_KEY_WeatherUpdateInterval)
-    ? persist_read_int(MESSAGE_KEY_WeatherUpdateInterval) : 60;
-}
-
 static bool weather_should_update(void) {
-  return weather_update_interval() > 0 && quadrants_has_weather_metric();
+  return settings_weather_update_interval() > 0 && quadrants_has_weather_metric();
 }
 
 static void weather_request_update(void) {
-  if (!connection_service_peek_pebble_app_connection()) {
-    return;
-  }
+  if (!connection_service_peek_pebble_app_connection()) return;
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
     dict_write_uint8(iter, MESSAGE_KEY_WeatherRequestUpdate, 1);
@@ -131,57 +67,28 @@ static void weather_request_update(void) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// AppMessage
+// ---------------------------------------------------------------------------
+
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
-  Tuple *t;
-
-  // Theme
-  t = dict_find(iter, MESSAGE_KEY_DarkTheme);
-  if (t) theme_apply(tuple_int(t) != 0);
-
-  // Quiet time indicator (right triangle)
-  t = dict_find(iter, MESSAGE_KEY_QuietTimeIndicator);
-  if (t) {
-    persist_write_bool(MESSAGE_KEY_QuietTimeIndicator, tuple_int(t) != 0);
-    indicators_layer_apply_theme();
+  uint32_t changed = settings_handle_inbox(iter);
+  if (changed & SETTINGS_CHANGED_THEME) {
+    apply_theme_to_window();
+  } else {
+    if (changed & SETTINGS_CHANGED_INDICATORS) indicators_layer_apply_theme();
+    if (changed & SETTINGS_CHANGED_DESIGN)     design_layer_apply_theme();
+    if (changed & SETTINGS_CHANGED_BATTERY)    date_layer_update_battery();
   }
 
-  // Disconnection indicator (left triangle)
-  t = dict_find(iter, MESSAGE_KEY_DisconnectIndicator);
-  if (t) {
-    persist_write_bool(MESSAGE_KEY_DisconnectIndicator, tuple_int(t) != 0);
-    indicators_layer_apply_theme();
-  }
-
-  // Outlined arc borders
-  t = dict_find(iter, MESSAGE_KEY_OutlinedArcs);
-  if (t) {
-    bool outlined = tuple_int(t) != 0;
-    persist_write_bool(MESSAGE_KEY_OutlinedArcs, outlined);
-  }
-
-  // Show indicator text
-  t = dict_find(iter, MESSAGE_KEY_ShowIndicatorText);
-  if (t) {
-    bool show = tuple_int(t) != 0;
-    persist_write_bool(MESSAGE_KEY_ShowIndicatorText, show);
-    indicators_layer_apply_theme();
-  }
-
-  // Indicator width
-  t = dict_find(iter, MESSAGE_KEY_IndicatorWidth);
-  if (t) {
-    indicators_set_width(tuple_int(t));
-    design_layer_apply_theme();
-  }
-
-  // Indicators 1–5 (options, colours for 1–4, range bounds)
+  // Indicator 1–5 configuration (options, colours for 1–4, range bounds)
   {
     const struct {
       uint32_t opt_key;
       uint32_t col_key;
       uint32_t min_key;
       uint32_t max_key;
-    } k_slot_keys[INDICATOR_COUNT] = {
+    } k_slot_cfg[INDICATOR_COUNT] = {
       { MESSAGE_KEY_TopLeft_Option,     MESSAGE_KEY_TopLeft_Colour,     MESSAGE_KEY_TopLeft_Min,     MESSAGE_KEY_TopLeft_Max     },
       { MESSAGE_KEY_TopRight_Option,    MESSAGE_KEY_TopRight_Colour,    MESSAGE_KEY_TopRight_Min,    MESSAGE_KEY_TopRight_Max    },
       { MESSAGE_KEY_BottomLeft_Option,  MESSAGE_KEY_BottomLeft_Colour,  MESSAGE_KEY_BottomLeft_Min,  MESSAGE_KEY_BottomLeft_Max  },
@@ -190,130 +97,50 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     };
     for (int i = 0; i < INDICATOR_COUNT; i++) {
       IndicatorSlot slot = (IndicatorSlot)i;
-      t = dict_find(iter, k_slot_keys[i].opt_key);
-      if (t) quadrants_set_option(slot, tuple_signed_int(t));
+      Tuple *t = dict_find(iter, k_slot_cfg[i].opt_key);
+      if (t) quadrants_set_option(slot, tuple_to_int(t));
       if (i < INDICATOR_ARC_COUNT) {
-        t = dict_find(iter, k_slot_keys[i].col_key);
+        t = dict_find(iter, k_slot_cfg[i].col_key);
         if (t) quadrants_set_color(slot, GColorFromHEX(t->value->int32));
       }
-      t = dict_find(iter, k_slot_keys[i].min_key);
-      if (t) quadrants_set_min(slot, tuple_signed_int(t));
-      t = dict_find(iter, k_slot_keys[i].max_key);
-      if (t) quadrants_set_max(slot, tuple_signed_int(t));
+      t = dict_find(iter, k_slot_cfg[i].min_key);
+      if (t) quadrants_set_min(slot, tuple_to_int(t));
+      t = dict_find(iter, k_slot_cfg[i].max_key);
+      if (t) quadrants_set_max(slot, tuple_to_int(t));
     }
   }
 
-  // Weather configuration from config page
-  t = dict_find(iter, MESSAGE_KEY_WeatherUseCelsius);
-  if (t) {
-    bool celsius = tuple_int(t) != 0;
-    persist_write_bool(MESSAGE_KEY_WeatherUseCelsius, celsius);
-    weather_set_use_celsius(celsius);
-  }
-
-  t = dict_find(iter, MESSAGE_KEY_WeatherUpdateInterval);
-  if (t) persist_write_int(MESSAGE_KEY_WeatherUpdateInterval, tuple_int(t));
-
-  // Weather data from phone
-  t = dict_find(iter, MESSAGE_KEY_WeatherTemperature);
-  if (t) weather_set_temperature(tuple_signed_int(t));
-
-  // Phone battery from the plugin source (negative = unavailable)
-  t = dict_find(iter, MESSAGE_KEY_PhoneBattery);
-  if (t) metrics_set_phone_battery(tuple_signed_int(t));
-
-  // Complication slots (percent < 0 = unsupported / no permission)
+  // Raw remote data for Indicator slots 1–5
   {
-    const uint32_t pct_keys[COMPLICATION_SLOTS] = {
-      MESSAGE_KEY_Complication1_Percent, MESSAGE_KEY_Complication2_Percent,
-      MESSAGE_KEY_Complication3_Percent, MESSAGE_KEY_Complication4_Percent,
-      MESSAGE_KEY_Complication5_Percent };
-    const uint32_t label_keys[COMPLICATION_SLOTS] = {
-      MESSAGE_KEY_Complication1_Label, MESSAGE_KEY_Complication2_Label,
-      MESSAGE_KEY_Complication3_Label, MESSAGE_KEY_Complication4_Label,
-      MESSAGE_KEY_Complication5_Label };
-    for (int s = 0; s < COMPLICATION_SLOTS; s++) {
-      Tuple *pt = dict_find(iter, pct_keys[s]);
-      Tuple *lt = dict_find(iter, label_keys[s]);
-      if (pt && lt && lt->type == TUPLE_CSTRING) {
-        metrics_set_complication(s + 1, tuple_signed_int(pt), lt->value->cstring);
-      }
-    }
-  }
-
-  // Dedicated display-type plugins (0..2: Phone Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification, 10..11: Weather Condition/Code)
-  {
-    const uint32_t pct_keys[DISPLAY_PLUGIN_SLOTS] = {
-      MESSAGE_KEY_PhoneCell_Percent,
-      MESSAGE_KEY_PhoneWifi_Percent,
-      MESSAGE_KEY_PhoneMobileData_Percent,
-      MESSAGE_KEY_MusicPlaying_Percent,
-      MESSAGE_KEY_MusicTitle_Percent,
-      MESSAGE_KEY_MusicArtist_Percent,
-      MESSAGE_KEY_MusicAlbum_Percent,
-      MESSAGE_KEY_NotificationName_Percent,
-      MESSAGE_KEY_NotificationBody_Percent,
-      MESSAGE_KEY_NotificationApp_Percent,
-      MESSAGE_KEY_PluginWeather_Condition_Percent,
-      MESSAGE_KEY_PluginWeather_ConditionCode_Percent };
-    const uint32_t label_keys[DISPLAY_PLUGIN_SLOTS] = {
-      MESSAGE_KEY_PhoneCell_Label,
-      MESSAGE_KEY_PhoneWifi_Label,
-      MESSAGE_KEY_PhoneMobileData_Label,
-      MESSAGE_KEY_MusicPlaying_Label,
-      MESSAGE_KEY_MusicTitle_Label,
-      MESSAGE_KEY_MusicArtist_Label,
-      MESSAGE_KEY_MusicAlbum_Label,
-      MESSAGE_KEY_NotificationName_Label,
-      MESSAGE_KEY_NotificationBody_Label,
-      MESSAGE_KEY_NotificationApp_Label,
-      MESSAGE_KEY_PluginWeather_Condition_Label,
-      MESSAGE_KEY_PluginWeather_ConditionCode_Label };
-    for (int i = 0; i < DISPLAY_PLUGIN_SLOTS; i++) {
-      Tuple *pt = dict_find(iter, pct_keys[i]);
-      Tuple *lt = dict_find(iter, label_keys[i]);
-      if (pt && lt && lt->type == TUPLE_CSTRING) {
-        metrics_set_display_plugin(i, tuple_signed_int(pt), lt->value->cstring);
-      }
-    }
-  }
-
-  // Dedicated weather/location temperature indicators
-  {
-    const uint32_t temp_keys[PLUGIN_TEMP_SLOTS] = {
-      MESSAGE_KEY_PluginWeather_Temp,
-      MESSAGE_KEY_PluginWeather_FeelsLike,
-      MESSAGE_KEY_PluginWeather_High,
-      MESSAGE_KEY_PluginWeather_Low,
-      MESSAGE_KEY_PluginWeather_HourlyTemp };
-    for (int i = 0; i < PLUGIN_TEMP_SLOTS; i++) {
-      Tuple *tt = dict_find(iter, temp_keys[i]);
+    const struct {
+      uint32_t type_key;
+      uint32_t val_key;
+      uint32_t text_key;
+    } k_slot_data_keys[INDICATOR_COUNT] = {
+      { MESSAGE_KEY_Slot1_Type, MESSAGE_KEY_Slot1_Value, MESSAGE_KEY_Slot1_Text },
+      { MESSAGE_KEY_Slot2_Type, MESSAGE_KEY_Slot2_Value, MESSAGE_KEY_Slot2_Text },
+      { MESSAGE_KEY_Slot3_Type, MESSAGE_KEY_Slot3_Value, MESSAGE_KEY_Slot3_Text },
+      { MESSAGE_KEY_Slot4_Type, MESSAGE_KEY_Slot4_Value, MESSAGE_KEY_Slot4_Text },
+      { MESSAGE_KEY_Slot5_Type, MESSAGE_KEY_Slot5_Value, MESSAGE_KEY_Slot5_Text },
+    };
+    for (int i = 0; i < INDICATOR_COUNT; i++) {
+      Tuple *tt = dict_find(iter, k_slot_data_keys[i].type_key);
       if (tt) {
-        metrics_set_plugin_temperature(i, tuple_signed_int(tt));
+        Tuple *vt = dict_find(iter, k_slot_data_keys[i].val_key);
+        Tuple *st = dict_find(iter, k_slot_data_keys[i].text_key);
+        int val = vt ? tuple_to_int(vt) : 0;
+        const char *txt = (st && st->type == TUPLE_CSTRING) ? st->value->cstring : "";
+        metrics_set_slot_data((IndicatorSlot)i, (SlotDataType)tuple_to_int(tt), val, txt);
       }
     }
   }
 
-  // Animate indicator changes
-  t = dict_find(iter, MESSAGE_KEY_AnimateIndicators);
-  if (t) indicators_set_animated(tuple_int(t) != 0);
-
-  // Standalone battery indicator
-  t = dict_find(iter, MESSAGE_KEY_STANDALONE_BATTERY_INDICATOR);
-  if (t) {
-    persist_write_bool(MESSAGE_KEY_STANDALONE_BATTERY_INDICATOR, tuple_int(t) != 0);
-    date_layer_update_battery();
-  }
-
-  // Dot battery indicator
-  t = dict_find(iter, MESSAGE_KEY_DOT_BATTERY_INDICATOR);
-  if (t) {
-    persist_write_bool(MESSAGE_KEY_DOT_BATTERY_INDICATOR, tuple_int(t) != 0);
-    design_layer_apply_theme();
-  }
+  // Legacy Open-Meteo weather data
+  Tuple *t = dict_find(iter, MESSAGE_KEY_WeatherTemperature);
+  if (t) weather_set_temperature(tuple_to_int(t));
 
   t = dict_find(iter, MESSAGE_KEY_WeatherCondition);
-  if (t) weather_set_condition(tuple_int(t));
+  if (t) weather_set_condition(tuple_to_int(t));
 
   if (weather_should_update() && !weather_has_data()) {
     weather_request_update();
@@ -329,11 +156,8 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   time_layer_update(tick_time);
   date_layer_update(tick_time);
-  // Avoid re-rendering quadrants every minute — update them only on explicit
-  // events (battery change, health events, config changes) to save power.
-  // Request a weather update only when weather is actually displayed.
-  int interval = weather_update_interval();
-  if (tick_time->tm_min % interval == 0 && interval > 0 && weather_should_update()) {
+  int interval = settings_weather_update_interval();
+  if (interval > 0 && tick_time->tm_min % interval == 0 && weather_should_update()) {
     weather_request_update();
   }
 }
@@ -408,19 +232,11 @@ static void window_unload(Window *window) {
 // ---------------------------------------------------------------------------
 
 static void init(void) {
+  migration_run();
+  settings_load();
   quadrants_load();
-
   weather_restore_cached_data();
   metrics_restore_cached_values();
-
-  // Restore persisted weather unit preference
-  if (persist_exists(MESSAGE_KEY_WeatherUseCelsius)) {
-    weather_set_use_celsius(persist_read_bool(MESSAGE_KEY_WeatherUseCelsius));
-  }
-
-  bool dark = persist_exists(MESSAGE_KEY_DarkTheme)
-    ? persist_read_bool(MESSAGE_KEY_DarkTheme) : true;
-  theme_apply(dark);
 
   app_message_register_inbox_received(inbox_received_handler);
   app_message_open(app_message_inbox_size_maximum(), app_message_outbox_size_maximum());

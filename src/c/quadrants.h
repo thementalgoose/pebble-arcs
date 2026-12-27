@@ -1,6 +1,6 @@
 #pragma once
 #include <pebble.h>
-#include "indicators.h"
+#include "layers/indicators.h"
 
 // Load persisted indicator config (options, colours, bounds) from storage.
 // Call once during app init before the window is created.

@@ -1,8 +1,9 @@
 #include <pebble.h>
 #include "quadrants.h"
 #include "metrics.h"
-#include "indicators.h"
+#include "layers/indicators.h"
 #include "constants.h"
+#include "utils/utils.h"
 
 typedef struct {
   uint32_t opt_key;
@@ -82,29 +83,15 @@ void quadrants_load(void) {
   }
 }
 
-static bool is_bottom_label_visible(const char *label) {
-  if (!label) return false;
-  while (*label == ' ' || *label == '\t' || *label == '\n' || *label == '\r') {
-    label++;
-  }
-  if (*label == '\0') return false;
-  size_t len = strlen(label);
-  while (len > 0 && (label[len - 1] == ' ' || label[len - 1] == '\t' ||
-                     label[len - 1] == '\n' || label[len - 1] == '\r')) {
-    len--;
-  }
-  if (len == 1 && (label[0] == '-' || label[0] == '?')) return false;
-  return true;
-}
-
 void quadrants_render_all(void) {
   for (int i = 0; i < INDICATOR_ARC_COUNT; i++) {
-    MetricResult r = metrics_fetch((MetricOption)s_options[i], s_min[i], s_max[i]);
-    indicators_set((IndicatorSlot)i, r.label, r.percent, s_colors[i]);
+    IndicatorSlot slot = (IndicatorSlot)i;
+    MetricResult r = metrics_fetch(slot, (MetricOption)s_options[i], s_min[i], s_max[i]);
+    indicators_set(slot, r.label, r.percent, s_colors[i]);
   }
   if (s_options[INDICATOR_5] != METRIC_NONE) {
-    MetricResult r = metrics_fetch((MetricOption)s_options[INDICATOR_5], s_min[INDICATOR_5], s_max[INDICATOR_5]);
-    s_bottom_visible = is_bottom_label_visible(r.label);
+    MetricResult r = metrics_fetch(INDICATOR_5, (MetricOption)s_options[INDICATOR_5], s_min[INDICATOR_5], s_max[INDICATOR_5]);
+    s_bottom_visible = !str_is_blank_or_placeholder(r.label);
     indicators_set_bottom(s_bottom_visible ? r.label : "");
   } else {
     s_bottom_visible = false;
@@ -116,6 +103,9 @@ void quadrants_set_option(IndicatorSlot slot, int option) {
   if (slot >= INDICATOR_COUNT) return;
   SlotKeys keys = slot_keys_for(slot);
   if (!is_valid_option(slot, option)) option = keys.def_opt;
+  if (s_options[slot] != option) {
+    metrics_clear_slot_data(slot);
+  }
   s_options[slot] = option;
   persist_write_int(keys.opt_key, option);
 }
