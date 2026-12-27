@@ -65,18 +65,29 @@ function isPlaceholder(s) {
 function lookupConditionCode(val) {
   if (typeof val === 'number' && isFinite(val)) {
     var mapped = NUMERIC_CONDITION_CODES[Math.round(val)];
-    return mapped ? CONDITION_CODES[mapped] : null;
+    var entry = mapped ? CONDITION_CODES[mapped] : null;
+    return entry ? { label: entry.label, percent: entry.percent, raw: mapped } : null;
   }
   if (typeof val === 'string' && val.trim() !== '') {
     var trimmed = val.trim();
     if (/^\d+$/.test(trimmed)) {
       var numMapped = NUMERIC_CONDITION_CODES[parseInt(trimmed, 10)];
-      if (numMapped) return CONDITION_CODES[numMapped];
+      var numEntry = numMapped ? CONDITION_CODES[numMapped] : null;
+      if (numEntry) return { label: numEntry.label, percent: numEntry.percent, raw: numMapped };
     }
     var key = trimmed.toLowerCase().replace(/[\s-]+/g, '_');
-    return CONDITION_CODES[key] || null;
+    var strEntry = CONDITION_CODES[key];
+    return strEntry ? { label: strEntry.label, percent: strEntry.percent, raw: trimmed } : null;
   }
   return null;
+}
+
+function formatConditionResult(cond, fullLabel, propName) {
+  var useRaw = fullLabel && propName === 'condition_code' && cond.label !== '-';
+  return {
+    percent: cond.percent,
+    label: useRaw ? cond.raw : cond.label
+  };
 }
 
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
@@ -93,7 +104,7 @@ function trimLabel(s, maxLen) {
   return s.length > limit ? s.slice(0, limit) : s;
 }
 
-function toDisplay(prop, fullLabel, propName) {
+function toDisplay(prop, fullLabel, propName, bounds) {
   if (!prop || typeof prop !== 'object') return UNSUPPORTED;
   var shortText = prop.shortText && typeof prop.shortText.text === 'string'
     ? prop.shortText.text : null;
@@ -101,7 +112,7 @@ function toDisplay(prop, fullLabel, propName) {
   if (shortText !== null) {
     var cond = lookupConditionCode(shortText);
     if (cond) {
-      return { percent: cond.percent, label: cond.label };
+      return formatConditionResult(cond, fullLabel, propName);
     }
   }
 
@@ -109,13 +120,15 @@ function toDisplay(prop, fullLabel, propName) {
   if (propName === 'condition_code' && n && typeof n.value === 'number' && isFinite(n.value)) {
     var numCond = lookupConditionCode(n.value);
     if (numCond) {
-      return { percent: numCond.percent, label: numCond.label };
+      return formatConditionResult(numCond, fullLabel, propName);
     }
   }
 
   if (n && typeof n.value === 'number' && isFinite(n.value)) {
     var percent = 50;
-    if (typeof n.min === 'number' && typeof n.max === 'number' && n.max > n.min) {
+    if (bounds && typeof bounds.min === 'number' && typeof bounds.max === 'number' && bounds.max > bounds.min) {
+      percent = (n.value - bounds.min) * 100 / (bounds.max - bounds.min);
+    } else if (typeof n.min === 'number' && typeof n.max === 'number' && n.max > n.min) {
       percent = (n.value - n.min) * 100 / (n.max - n.min);
     } else if (n.unit === '%') {
       percent = n.value;

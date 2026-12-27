@@ -29,9 +29,11 @@
     "26": { "name": "Music Title",         "min": 0,  "max": 100,  "editable": false },
     "27": { "name": "Music Artist",        "min": 0,  "max": 100,  "editable": false },
     "28": { "name": "Music Album",         "min": 0,  "max": 100,  "editable": false },
-    "29": { "name": "Notification Name",   "min": 0,  "max": 100,  "editable": false },
-    "30": { "name": "Notification Body",   "min": 0,  "max": 100,  "editable": false },
-    "31": { "name": "Notification App",    "min": 0,  "max": 100,  "editable": false }
+    "29": { "name": "Notification Title",     "min": 0,  "max": 100,  "editable": false },
+    "30": { "name": "Notification Body",      "min": 0,  "max": 100,  "editable": false },
+    "31": { "name": "Notification App",       "min": 0,  "max": 100,  "editable": false },
+    "32": { "name": "Weather Condition",      "min": 0,  "max": 100,  "editable": false },
+    "33": { "name": "Weather Condition Code", "min": 0,  "max": 100,  "editable": false }
   },
   "complications": {
     "temperature":    { "min": 5,  "max": 35,   "editable": true  },

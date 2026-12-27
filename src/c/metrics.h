@@ -33,10 +33,12 @@ typedef enum {
   METRIC_MUSIC_TITLE        = 26,  // plugin: music/track title
   METRIC_MUSIC_ARTIST       = 27,  // plugin: music/track artist
   METRIC_MUSIC_ALBUM        = 28,  // plugin: music/track album
-  METRIC_NOTIF_NAME         = 29,  // plugin: notification/notifications name
-  METRIC_NOTIF_BODY         = 30,  // plugin: notification/notifications body
-  METRIC_NOTIF_APP          = 31,  // plugin: notification/notifications app
-  METRIC_OPTION_MAX         = METRIC_NOTIF_APP,
+  METRIC_NOTIF_NAME            = 29,  // plugin: notification/notifications name
+  METRIC_NOTIF_BODY            = 30,  // plugin: notification/notifications body
+  METRIC_NOTIF_APP             = 31,  // plugin: notification/notifications app
+  METRIC_PLUGIN_CONDITION      = 32,  // plugin: weather/location condition
+  METRIC_PLUGIN_CONDITION_CODE = 33,  // plugin: weather/location condition_code
+  METRIC_OPTION_MAX            = METRIC_PLUGIN_CONDITION_CODE,
 } MetricOption;
 
 typedef struct {
@@ -47,8 +49,8 @@ typedef struct {
 // Update the phone battery level (0-100, or negative when unavailable).
 void metrics_set_phone_battery(int percent);
 
-#define DISPLAY_PLUGIN_SLOTS 10
-// Store a dedicated display-type plugin (0..2: Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification).
+#define DISPLAY_PLUGIN_SLOTS 12
+// Store a dedicated display-type plugin (0..2: Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification, 10..11: Weather Condition/Code).
 void metrics_set_display_plugin(int idx, int percent, const char *label);
 
 #define PLUGIN_TEMP_SLOTS 5

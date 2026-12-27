@@ -1,16 +1,23 @@
-let indicatorOptions = [
-  { label: "Week of year",   value: 0 },
-  { label: "Weekday",        value: 1 },
-  { label: "Month",          value: 2 },
-  { label: "Day of month",   value: 3 },
-  { label: "Battery",        value: 4 },
-  { label: "Heart Rate",     value: 5 },
-  { label: "Steps",          value: 6 },
-  { label: "Distance",       value: 7 },
-  { label: "Calories",       value: 8 },
-  { label: "Temperature",    value: 9 },
-  { label: "Weather",        value: 10 },
+let dateOptions = [
+  { label: "Weekday",      value: 1 },
+  { label: "Month",        value: 2 },
+  { label: "Day of month", value: 3 },
+  { label: "Week of year", value: 0 },
 ];
+let healthOptions = [
+  { label: "Heart Rate",   value: 5 },
+  { label: "Steps",        value: 6 },
+  { label: "Distance",     value: 7 },
+  { label: "Calories",     value: 8 },
+];
+let watchOptions = [
+  { label: "Watch Battery", value: 4 },
+];
+let weatherOptions = [
+  { label: "Temperature",  value: 9 },
+  { label: "Weather",      value: 10 },
+];
+let indicatorOptions = dateOptions.concat(healthOptions, watchOptions, weatherOptions);
 
 // Options backed by Pebble plugin sources (shown under "Plugin Data")
 let pluginOptions = [
@@ -22,14 +29,16 @@ let pluginOptions = [
   { label: "Weather Feels Like",  value: 21 },
   { label: "Weather High",        value: 22 },
   { label: "Weather Low",         value: 23 },
-  { label: "Weather Hourly Temp", value: 24 },
+  { label: "Weather Hourly Temp",    value: 24 },
+  { label: "Weather Condition",      value: 32 },
+  { label: "Weather Condition Code", value: 33 },
   { label: "Music Playing",       value: 25, hidden: true },
   { label: "Music Title",         value: 26, hidden: true },
   { label: "Music Artist",        value: 27, hidden: true },
   { label: "Music Album",         value: 28, hidden: true },
-  { label: "Notification Name",   value: 29, hidden: true },
-  { label: "Notification Body",   value: 30, hidden: true },
-  { label: "Notification App",    value: 31, hidden: true },
+  { label: "Notification Title",     value: 29 },
+  { label: "Notification Body",      value: 30 },
+  { label: "Notification App",       value: 31 },
   { label: "Complication Slot 1", value: 12 },
   { label: "Complication Slot 2", value: 13 },
   { label: "Complication Slot 3", value: 14 },
@@ -133,10 +142,19 @@ INDICATORS.forEach(function(ind) {
   defaults[ind.id + '_Max'] = defaultBound(ind.defaultOption, 'max');
 });
 
+let indicatorSections = [
+  { title: "Date",        options: dateOptions },
+  { title: "Health",      options: healthOptions },
+  { title: "Watch",       options: watchOptions },
+  { title: "Plugin Data", options: pluginOptions },
+  { title: "Weather",     subtitle: "Legacy setting \u2014 using Plugin Data options is preferred.", options: weatherOptions },
+];
+
 module.exports = {
   options: options,
   indicators: INDICATORS,
   indicatorOptions: indicatorOptions,
+  indicatorSections: indicatorSections,
   pluginOptions: pluginOptions,
   indicatorBounds: indicatorBounds,
   complicationBounds: complicationBounds,
