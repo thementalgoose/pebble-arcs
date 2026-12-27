@@ -79,7 +79,9 @@ var DEDICATED_GROUPS = [
       { option: 21, prop: 'feels_like',         type: 'temp', key: 'PluginWeather_FeelsLike' },
       { option: 22, prop: 'high',               type: 'temp', key: 'PluginWeather_High' },
       { option: 23, prop: 'low',                type: 'temp', key: 'PluginWeather_Low' },
-      { option: 24, prop: 'hourly_temperature', type: 'temp', key: 'PluginWeather_HourlyTemp' }
+      { option: 24, prop: 'hourly_temperature', type: 'temp',    key: 'PluginWeather_HourlyTemp' },
+      { option: 32, prop: 'condition',          type: 'display', key: 'PluginWeather_Condition' },
+      { option: 33, prop: 'condition_code',     type: 'display', key: 'PluginWeather_ConditionCode' }
     ]
   },
   {
@@ -192,8 +194,9 @@ function slotEntry(update, n) {
   return null;
 }
 
-function startSlot(n, fullLabel) {
-  if (slotSubs[n] && slotSubs[n].fullLabel === !!fullLabel) return;
+function startSlot(n, fullLabel, bounds) {
+  var boundsKey = (bounds && bounds.max > bounds.min) ? (bounds.min + ':' + bounds.max) : '';
+  if (slotSubs[n] && slotSubs[n].fullLabel === !!fullLabel && slotSubs[n].boundsKey === boundsKey) return;
   stopSlot(n);
   var inner = null;
   var innerKey = null;
@@ -215,7 +218,7 @@ function startSlot(n, fullLabel) {
         properties: [e.property],
         onData: function(u) {
           var inst = u && u.instances && u.instances[e.index];
-          emitSlot(n, comps.toDisplay(inst && inst.properties && inst.properties[e.property], !!fullLabel, e.property));
+          emitSlot(n, comps.toDisplay(inst && inst.properties && inst.properties[e.property], !!fullLabel, e.property, bounds));
         },
         onError: function(err) {
           console.log('Complication ' + n + ' error: ' + (err && err.code));
@@ -225,7 +228,7 @@ function startSlot(n, fullLabel) {
     },
     onError: function() { emitSlot(n, comps.UNSUPPORTED); }
   });
-  slotSubs[n] = { fullLabel: !!fullLabel, stop: function() { stopInner(); outer.unsubscribe(); delete lastSent['Complication' + n]; } };
+  slotSubs[n] = { fullLabel: !!fullLabel, boundsKey: boundsKey, stop: function() { stopInner(); outer.unsubscribe(); delete lastSent['Complication' + n]; } };
 }
 
 function stopSlot(n) {
@@ -261,7 +264,7 @@ function syncDedicatedGroup(group, used, bottomOpt) {
         if (e.type === 'battery') {
           sendPhoneBattery(extractBatteryLevel(prop));
         } else if (e.type === 'display') {
-          emitDisplay(e.key, comps.toDisplay(prop, e.option === bottomOpt));
+          emitDisplay(e.key, comps.toDisplay(prop, e.option === bottomOpt, e.prop));
         } else if (e.type === 'temp') {
           emitTemp(e.key, extractCelsius(prop));
         }
@@ -301,11 +304,20 @@ function syncPluginSubscriptions(settings) {
   }
 
   var bottomOpt = parseInt(settings.Bottom_Option, 10);
+  var boundsByOpt = {};
+  INDICATOR_KEYS.forEach(function(q) {
+    var o = parseInt(settings[q + '_Option'], 10);
+    var mn = parseInt(settings[q + '_Min'], 10);
+    var mx = parseInt(settings[q + '_Max'], 10);
+    if (!isNaN(mn) && !isNaN(mx) && mx > mn) {
+      boundsByOpt[o] = { min: mn, max: mx };
+    }
+  });
   DEDICATED_GROUPS.forEach(function(group) { syncDedicatedGroup(group, used, bottomOpt); });
 
   for (var n = 1; n <= SLOT_COUNT; n++) {
     var opt = OPTION_COMPLICATION_BASE + n;
-    if (used[opt]) startSlot(n, opt === bottomOpt); else stopSlot(n);
+    if (used[opt]) startSlot(n, opt === bottomOpt, boundsByOpt[opt]); else stopSlot(n);
   }
 }
 

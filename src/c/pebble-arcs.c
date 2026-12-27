@@ -241,7 +241,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     }
   }
 
-  // Dedicated display-type plugins (0..2: Phone Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification)
+  // Dedicated display-type plugins (0..2: Phone Cell/Wifi/MobileData, 3..6: Music, 7..9: Notification, 10..11: Weather Condition/Code)
   {
     const uint32_t pct_keys[DISPLAY_PLUGIN_SLOTS] = {
       MESSAGE_KEY_PhoneCell_Percent,
@@ -253,7 +253,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
       MESSAGE_KEY_MusicAlbum_Percent,
       MESSAGE_KEY_NotificationName_Percent,
       MESSAGE_KEY_NotificationBody_Percent,
-      MESSAGE_KEY_NotificationApp_Percent };
+      MESSAGE_KEY_NotificationApp_Percent,
+      MESSAGE_KEY_PluginWeather_Condition_Percent,
+      MESSAGE_KEY_PluginWeather_ConditionCode_Percent };
     const uint32_t label_keys[DISPLAY_PLUGIN_SLOTS] = {
       MESSAGE_KEY_PhoneCell_Label,
       MESSAGE_KEY_PhoneWifi_Label,
@@ -264,7 +266,9 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
       MESSAGE_KEY_MusicAlbum_Label,
       MESSAGE_KEY_NotificationName_Label,
       MESSAGE_KEY_NotificationBody_Label,
-      MESSAGE_KEY_NotificationApp_Label };
+      MESSAGE_KEY_NotificationApp_Label,
+      MESSAGE_KEY_PluginWeather_Condition_Label,
+      MESSAGE_KEY_PluginWeather_ConditionCode_Label };
     for (int i = 0; i < DISPLAY_PLUGIN_SLOTS; i++) {
       Tuple *pt = dict_find(iter, pct_keys[i]);
       Tuple *lt = dict_find(iter, label_keys[i]);

@@ -52,17 +52,20 @@ var CSS = [
   '.c.on{border-color:var(--text);transform:scale(1.12)}',
   '.pick{display:flex;align-items:center;gap:6px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;max-width:60%}',
   '.pick:after{content:"\\203A";transform:rotate(90deg);color:var(--muted);font-size:20px;line-height:1}',
-  '.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}',
+  '.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}',
   '.ov.open{opacity:1;pointer-events:auto}',
-  '.sheet{position:fixed;left:0;right:0;bottom:0;max-height:80vh;display:flex;flex-direction:column;background:var(--card);',
-  'border-radius:18px 18px 0 0;transform:translateY(100%);transition:transform .25s ease;z-index:11}',
-  '.ov.open .sheet{transform:translateY(0)}',
-  '.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:10px auto 6px;flex:none}',
-  '.sheet .st{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 10px 20px;font-weight:600;font-size:17px;flex:none;border-bottom:1px solid var(--line)}',
+  '.sheet{width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column;background:var(--card);',
+  'border-radius:16px;border:1px solid var(--line);transform:scale(.96);transition:transform .2s ease;z-index:11;overflow:hidden}',
+  '.ov.open .sheet{transform:scale(1)}',
+  '.sheet .st{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 10px 20px;font-weight:600;font-size:17px;flex:none;border-bottom:1px solid var(--line)}',
   '.sheet .x{width:36px;height:36px;border:0;border-radius:50%;background:var(--bg);color:var(--muted);font-size:16px;line-height:1}',
   '.sheet .x:active{opacity:.7}',
-  '.sheet .sb{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 8px 24px}',
+  '.sheet .sb{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 8px 16px;flex:1}',
+  '.sheet .sf{padding:12px 16px;border-top:1px solid var(--line);background:var(--card);flex:none}',
+  '.sheet .sf button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer}',
+  '.sheet .sf button:active{opacity:.8}',
   '.sec{padding:16px 12px 6px;font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent)}',
+  '.sec-sub{padding:0 12px 6px;font-size:12px;color:var(--muted)}',
   '.opt{display:flex;justify-content:space-between;align-items:center;padding:13px 12px;border-radius:10px}',
   '.opt:active{background:var(--bg)}',
   '.opt .ot{display:flex;flex-direction:column;gap:2px}',
@@ -84,23 +87,24 @@ var SCRIPT = [
   'function toggle(k){var e=$(k);e.checked=!!S[k];e.onchange=function(){S[k]=e.checked;apply()}}',
   'D.toggles.forEach(toggle);',
   'function label(secs,v){if(v===-1)return "Unset";var l="";secs.forEach(function(s){s.options.forEach(function(o){if(o.value===v)l=o.label})});return l||String(v)}',
-  'var ov=$("ov"),sb=$("sheetBody");',
-  'function closeSheet(){ov.className="ov";document.body.classList.remove("lock")}',
-  'function renderSections(secs,key,useStatus,onPick){',
+  'var ov=$("ov"),sb=$("sheetBody"),sf=$("sheetFooter"),onConfirm=null;',
+  'function closeSheet(){ov.className="ov";document.body.classList.remove("lock");onConfirm=null}',
+  'function renderSections(secs,state,key,useStatus,onPick){',
   ' var rows=[];secs.forEach(function(s){if(s.title){var h=document.createElement("div");h.className="sec";h.textContent=s.title;sb.appendChild(h)}',
+  '  if(s.subtitle){var sub=document.createElement("div");sub.className="sec-sub";sub.textContent=s.subtitle;sb.appendChild(sub)}',
   '  s.options.forEach(function(o){if(o.hidden)return;var st=(useStatus&&D.status[o.value])||{},off=st.enabled===false;',
-  '   var r=document.createElement("div");r.className="opt"+(S[key]===o.value?" on":"")+(off?" off":"");',
+  '   var r=document.createElement("div");r.className="opt"+(state[key]===o.value?" on":"")+(off?" off":"");',
   '   var t=document.createElement("div");t.className="ot";var l=document.createElement("span");l.textContent=o.label;t.appendChild(l);',
   '   if(st.detail){var d=document.createElement("small");d.textContent=st.detail;t.appendChild(d)}',
   '   if(off&&st.reason){var w=document.createElement("small");w.className="why";w.textContent=st.reason;t.appendChild(w)}',
   '   r.appendChild(t);if(off)r.setAttribute("aria-disabled","true");',
-  '   r.onclick=function(){if(off)return;var prev=S[key];S[key]=o.value;',
-  '    rows.forEach(function(it){it.el.className="opt"+(S[key]===it.val?" on":"")+(it.off?" off":"")});',
+  '   r.onclick=function(){if(off)return;var prev=state[key];state[key]=o.value;',
+  '    rows.forEach(function(it){it.el.className="opt"+(state[key]===it.val?" on":"")+(it.off?" off":"")});',
   '    onPick(o,prev)};',
   '   rows.push({el:r,val:o.value,off:off});sb.appendChild(r)})})}',
-  'function showSheet(title){$("sheetTitle").textContent=title;sb.scrollTop=0;document.body.classList.add("lock");ov.className="ov open"}',
-  'function openSheet(title,key,pickId,secs,useStatus){sb.innerHTML="";',
-  ' renderSections(secs,key,useStatus,function(o){$(pickId).textContent=o.label;closeSheet()});showSheet(title)}',
+  'function showSheet(title,showFooter){$("sheetTitle").textContent=title;sf.style.display=showFooter?"block":"none";sb.scrollTop=0;document.body.classList.add("lock");ov.className="ov open"}',
+  'function openSheet(title,key,pickId,secs,useStatus){sb.innerHTML="";onConfirm=null;',
+  ' renderSections(secs,S,key,useStatus,function(o){$(pickId).textContent=o.label;closeSheet()});showSheet(title,false)}',
   'function norm(s){return String(s||"").toLowerCase().replace(/[_\\-]+/g," ").trim()}',
   'function matchComplication(desc){var cb=D.complicationBounds||{};var nd=norm(desc);if(!nd)return null;',
   ' var best=null,bestLen=0;var keys=Object.keys(cb);',
@@ -120,24 +124,28 @@ var SCRIPT = [
   ' var inp=document.createElement("input");inp.type="number";inp.inputMode="numeric";',
   ' inp.oninput=function(){var v=parseInt(inp.value,10);if(!isNaN(v))onChange(v)};',
   ' row.appendChild(lb);row.appendChild(inp);sb.appendChild(row);return inp}',
-  'function openIndicatorSheet(ind){sb.innerHTML="";var q=ind.id,okey=q+"_Option",minKey=q+"_Min",maxKey=q+"_Max";',
+  'function openIndicatorSheet(ind){sb.innerHTML="";var q=ind.id,okey=q+"_Option",minKey=q+"_Min",maxKey=q+"_Max",ckey=q+"_Colour";',
+  ' var draft={};draft[okey]=S[okey];draft[minKey]=S[minKey];draft[maxKey]=S[maxKey];if(ind.hasColor)draft[ckey]=S[ckey];',
   ' if(ind.hasColor){var ch=document.createElement("div");ch.className="sec";ch.textContent="Colour";sb.appendChild(ch);',
-  '  var g=document.createElement("div");g.className="grid";var ckey=q+"_Colour";',
-  '  function syncGrid(){var cur=String(S[ckey]).toLowerCase();Array.prototype.forEach.call(g.children,function(b){b.className="c"+(b.dataset.c.toLowerCase()===cur?" on":"")})}',
+  '  var g=document.createElement("div");g.className="grid";',
+  '  function syncGrid(){var cur=String(draft[ckey]).toLowerCase();Array.prototype.forEach.call(g.children,function(b){b.className="c"+(b.dataset.c.toLowerCase()===cur?" on":"")})}',
   '  D.palette.forEach(function(c){var b=document.createElement("div");b.className="c";b.style.background="#"+c;b.dataset.c=c;',
-  '   b.onclick=function(){S[ckey]=c;syncGrid();paint()};g.appendChild(b)});',
+  '   b.onclick=function(){draft[ckey]=c;syncGrid()};g.appendChild(b)});',
   '  syncGrid();sb.appendChild(g)}',
   ' var bh=document.createElement("div");bh.className="sec";bh.textContent="Bounds";sb.appendChild(bh);',
-  ' var minInp=makeBoundRow("Minimum",function(v){S[minKey]=v});',
-  ' var maxInp=makeBoundRow("Maximum",function(v){S[maxKey]=v});',
-  ' function syncBounds(){var b=boundCfg(S[okey]);',
-  '  if(S[minKey]===undefined||!b.editable)S[minKey]=b.min;',
-  '  if(S[maxKey]===undefined||!b.editable)S[maxKey]=b.max;',
-  '  minInp.value=S[minKey];maxInp.value=S[maxKey];',
+  ' var minInp=makeBoundRow("Minimum",function(v){draft[minKey]=v});',
+  ' var maxInp=makeBoundRow("Maximum",function(v){draft[maxKey]=v});',
+  ' function syncBounds(){var b=boundCfg(draft[okey]);',
+  '  if(draft[minKey]===undefined||!b.editable)draft[minKey]=b.min;',
+  '  if(draft[maxKey]===undefined||!b.editable)draft[maxKey]=b.max;',
+  '  minInp.value=draft[minKey];maxInp.value=draft[maxKey];',
   '  minInp.disabled=!b.editable;maxInp.disabled=!b.editable}',
   ' syncBounds();',
-  ' var secs=ind.allowUnset?[{title:"",options:[{label:"Unset",value:-1}]}].concat(D.sections):D.sections;',
-  ' renderSections(secs,okey,true,function(o,prev){if(o.value!==prev){var b=boundCfg(o.value);S[minKey]=b.min;S[maxKey]=b.max}syncBounds();paint()});showSheet(ind.label)}',
+  ' var secs=ind.allowUnset?[{title:"Display",options:[{label:"Unset",value:-1}]}].concat(D.sections):D.sections;',
+  ' renderSections(secs,draft,okey,true,function(o,prev){if(o.value!==prev){var b=boundCfg(o.value);draft[minKey]=b.min;draft[maxKey]=b.max}syncBounds()});',
+  ' onConfirm=function(){S[okey]=draft[okey];S[minKey]=draft[minKey];S[maxKey]=draft[maxKey];if(ind.hasColor)S[ckey]=draft[ckey];paint();closeSheet()};',
+  ' showSheet(ind.label,true)}',
+  '$("sheetConfirm").onclick=function(){if(onConfirm)onConfirm()};',
   '$("sheetClose").onclick=closeSheet;',
   'ov.onclick=function(e){if(e.target===ov)closeSheet()};',
   'document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet()});',
@@ -217,10 +225,7 @@ function build(settings, pluginStatus) {
     status: pluginStatus || {},
     bounds: cfg.indicatorBounds,
     complicationBounds: cfg.complicationBounds,
-    sections: [
-      { title: 'Indicators', options: cfg.indicatorOptions },
-      { title: 'Plugin Data', options: cfg.pluginOptions }
-    ],
+    sections: cfg.indicatorSections,
     intervalSections: [
       { options: [{ label: '15 minutes', value: 15 }, { label: '30 minutes', value: 30 }, { label: '60 minutes', value: 60 }] }
     ]
@@ -264,8 +269,8 @@ function build(settings, pluginStatus) {
     ${toggleRow('DisconnectIndicator')}
   </div>
   <div class="card">
-    <h2>Weather</h2>
-    <div class="hint">Uses GPS to fetch current weather from Open-Meteo. Select "Temperature" or "Weather" in the Indicators section to display weather data.</div>
+    <h2>Weather (Legacy)</h2>
+    <div class="hint">Uses GPS to fetch current weather from Open-Meteo. Select "Temperature" or "Weather" in the Weather section in an indicator to display this weather data.</div>
     <div class="row">
       <label>Update interval</label>
       <button type="button" class="pick" id="WeatherUpdateInterval_pick"></button>
@@ -277,13 +282,13 @@ function build(settings, pluginStatus) {
     </div>
   </div>
   <div class="ov" id="ov">
-    <div class="sheet">
-      <div class="grab"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
       <div class="st">
         <span id="sheetTitle"></span>
         <button type="button" class="x" id="sheetClose" aria-label="Close">\u2715</button>
       </div>
       <div class="sb" id="sheetBody"></div>
+      <div class="sf" id="sheetFooter"><button type="button" id="sheetConfirm">Confirm</button></div>
     </div>
   </div>
   <div class="bar">

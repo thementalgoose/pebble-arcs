@@ -141,16 +141,19 @@ static int percent_in_range(int value, int min_val, int max_val) {
   return CLAMP((value - min_val) * 100 / range, 0, 100);
 }
 
-static void fetch_display_slot(MetricResult *r, int pct, const char *label, int min_val, int max_val) {
+static void fetch_display_slot(MetricResult *r, int pct, const char *label) {
   if (label[0] != '\0') {
     snprintf(r->label, sizeof(r->label), "%s", label);
   }
-  r->percent = (pct >= 0) ? percent_in_range(pct, min_val, max_val) : 0;
+  r->percent = (pct >= 0) ? CLAMP(pct, 0, 100) : 0;
 }
 
 static int display_plugin_index(MetricOption option) {
   if (option >= METRIC_PHONE_CELL && option <= METRIC_PHONE_MOBILE_DATA) {
     return (int)option - METRIC_PHONE_CELL;
+  }
+  if (option >= METRIC_PLUGIN_CONDITION && option <= METRIC_PLUGIN_CONDITION_CODE) {
+    return 10 + ((int)option - METRIC_PLUGIN_CONDITION);
   }
   return 3 + ((int)option - METRIC_MUSIC_PLAYING);
 }
@@ -218,7 +221,7 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
     case METRIC_COMPLICATION_4:
     case METRIC_COMPLICATION_5: {
       int slot = (int)option - METRIC_COMPLICATION_1 + 1;
-      fetch_display_slot(&r, s_comp_pct[slot], s_comp_label[slot], min_val, max_val);
+      fetch_display_slot(&r, s_comp_pct[slot], s_comp_label[slot]);
       break;
     }
     case METRIC_PHONE_CELL:
@@ -230,9 +233,11 @@ MetricResult metrics_fetch(MetricOption option, int min_val, int max_val) {
     case METRIC_MUSIC_ALBUM:
     case METRIC_NOTIF_NAME:
     case METRIC_NOTIF_BODY:
-    case METRIC_NOTIF_APP: {
+    case METRIC_NOTIF_APP:
+    case METRIC_PLUGIN_CONDITION:
+    case METRIC_PLUGIN_CONDITION_CODE: {
       int idx = display_plugin_index(option);
-      fetch_display_slot(&r, s_display_plugin_pct[idx], s_display_plugin_label[idx], min_val, max_val);
+      fetch_display_slot(&r, s_display_plugin_pct[idx], s_display_plugin_label[idx]);
       break;
     }
     case METRIC_HEART_RATE: {
