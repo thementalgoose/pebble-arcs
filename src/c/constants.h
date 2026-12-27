@@ -180,13 +180,11 @@ extern GColor g_color_battery_fg;
 // Centralized here so modules cannot collide on storage keys.
 // ---------------------------------------------------------------------------
 enum {
-  PERSIST_KEY_CACHED_HEART_RATE       = 0xFEF0,
-  PERSIST_KEY_CACHED_WEATHER_TEMP     = 0xFEF1,
-  PERSIST_KEY_CACHED_WEATHER_COND     = 0xFEF2,
-  PERSIST_KEY_CACHED_PHONE_BATTERY    = 0xFEF3,
-  PERSIST_KEY_COMPLICATION_PCT_BASE     = 0xFF00, // + slot (1..5 -> 0xFF01..0xFF05)
-  PERSIST_KEY_COMPLICATION_LABEL_BASE   = 0xFF10, // + slot (1..5 -> 0xFF11..0xFF15)
-  PERSIST_KEY_PLUGIN_DISPLAY_PCT_BASE   = 0xFF20, // + idx (0..11 -> Phone 0..2, Music 3..6, Notif 7..9, WeatherCond 10..11)
-  PERSIST_KEY_PLUGIN_DISPLAY_LABEL_BASE = 0xFF30, // + idx (0..11)
-  PERSIST_KEY_PLUGIN_TEMP_BASE          = 0xFF40, // + idx (0..4 -> Temp, FeelsLike, High, Low, Hourly)
+  PERSIST_KEY_SCHEMA_VERSION       = 0xFEEF,
+  PERSIST_KEY_CACHED_HEART_RATE    = 0xFEF0,
+  PERSIST_KEY_CACHED_WEATHER_TEMP  = 0xFEF1,
+  PERSIST_KEY_CACHED_WEATHER_COND  = 0xFEF2,
+  PERSIST_KEY_SLOT_TYPE_BASE       = 0xFF00, // + slot (0..4 -> 0xFF00..0xFF04)
+  PERSIST_KEY_SLOT_VAL_BASE        = 0xFF10, // + slot (0..4 -> 0xFF10..0xFF14)
+  PERSIST_KEY_SLOT_TEXT_BASE       = 0xFF20, // + slot (0..4 -> 0xFF20..0xFF24)
 };

@@ -1,24 +1,14 @@
 #include <pebble.h>
-#include <message_keys.auto.h>
-#include <ctype.h>
 #include "date.h"
-#include "constants.h"
-
-static void str_to_upper(char *s) {
-  for (; *s; s++) { *s = toupper((unsigned char)*s); }
-}
+#include "../constants.h"
+#include "../settings.h"
+#include "../utils/utils.h"
 
 static TextLayer *s_dow_layer;   // day of week — above the time
 static TextLayer *s_date_layer;  // "dd MMM"     — below the time
 static Layer     *s_battery_layer;
 static char       s_dow_buf[12];
 static char       s_date_buf[10];
-
-static bool standalone_battery_enabled(void) {
-  return persist_exists(MESSAGE_KEY_STANDALONE_BATTERY_INDICATOR)
-    ? persist_read_bool(MESSAGE_KEY_STANDALONE_BATTERY_INDICATOR)
-    : false;
-}
 
 static void battery_layer_update_proc(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
@@ -101,7 +91,7 @@ void date_layer_create(Layer *root) {
 
 void date_layer_update_battery(void) {
   if (!s_battery_layer) return;
-  layer_set_hidden(s_battery_layer, !standalone_battery_enabled());
+  layer_set_hidden(s_battery_layer, !settings_standalone_battery());
   layer_mark_dirty(s_battery_layer);
 }
 

@@ -1,6 +1,6 @@
 #include <pebble.h>
 #include "time.h"
-#include "constants.h"
+#include "../constants.h"
 
 static TextLayer *s_hours_layer;
 static TextLayer *s_minutes_layer;
