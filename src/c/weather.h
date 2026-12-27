@@ -4,9 +4,12 @@
 // Returns true once at least one weather update has been received.
 bool weather_has_data(void);
 
-// Store individual fields received from the phone.
-void weather_set_temperature(int temp);
-void weather_set_condition(int cond);
+// Returns true if weather data is missing or older than interval_minutes.
+bool weather_is_stale(int interval_minutes);
+
+// Store individual fields received from the phone. Return true if the value changed.
+bool weather_set_temperature(int temp);
+bool weather_set_condition(int cond);
 
 // Restore weather values cached in persistent storage.
 void weather_restore_cached_data(void);

@@ -57,7 +57,8 @@ typedef struct {
 } MetricResult;
 
 // Store raw remote data for an indicator slot (0..4) and persist it.
-void metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text);
+// Returns true if the stored data changed.
+bool metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text);
 
 // Reset a slot's cached remote data (e.g. when its configured option changes).
 void metrics_clear_slot_data(IndicatorSlot slot);

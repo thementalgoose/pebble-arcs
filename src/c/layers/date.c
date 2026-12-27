@@ -9,9 +9,15 @@ static TextLayer *s_date_layer;  // "dd MMM"     — below the time
 static Layer     *s_battery_layer;
 static char       s_dow_buf[12];
 static char       s_date_buf[10];
+static int16_t    s_battery_line_w = 1;
+static int        s_last_yday = -1;
+static int        s_last_year = -1;
+static int        s_last_battery_pct = -1;
 
-static void battery_layer_update_proc(Layer *layer, GContext *ctx) {
-  GRect bounds = layer_get_bounds(layer);
+static void update_battery_line_width(void) {
+  if (!s_battery_layer || s_date_buf[0] == '\0') return;
+  GRect bounds = layer_get_bounds(s_battery_layer);
+  if (bounds.size.w <= 0) return;
   GSize text_size = graphics_text_layout_get_content_size(
     s_date_buf,
     DATE_FONT,
@@ -19,9 +25,14 @@ static void battery_layer_update_proc(Layer *layer, GContext *ctx) {
     GTextOverflowModeTrailingEllipsis,
     GTextAlignmentCenter
   );
+  int32_t pct_scale = (int32_t)(BATTERY_WIDTH_PERCENTAGE * 100 + 0.5);
+  int16_t raw_w = (int16_t)((text_size.w * pct_scale + 50) / 100);
+  s_battery_line_w = CLAMP(raw_w, 1, bounds.size.w);
+}
 
-  int16_t raw_w = (int16_t)(text_size.w * BATTERY_WIDTH_PERCENTAGE + 0.5);
-  int16_t line_w = CLAMP(raw_w, 1, bounds.size.w);
+static void battery_layer_update_proc(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  int16_t line_w = CLAMP(s_battery_line_w, 1, bounds.size.w);
   int16_t line_x = (bounds.size.w - line_w) / 2;
 
   graphics_context_set_fill_color(ctx, BATTERY_BG_COLOR);
@@ -62,7 +73,10 @@ void date_layer_resize(GRect bounds) {
       bounds.size.w,
       BATTERY_LINE_HEIGHT
     ));
-    layer_mark_dirty(s_battery_layer);
+    update_battery_line_width();
+    if (settings_standalone_battery()) {
+      layer_mark_dirty(s_battery_layer);
+    }
   }
 }
 
@@ -85,29 +99,46 @@ void date_layer_create(Layer *root) {
   layer_set_update_proc(s_battery_layer, battery_layer_update_proc);
   layer_add_child(root, s_battery_layer);
 
-  date_layer_resize(layer_get_unobstructed_bounds(root));
+  s_last_yday = -1;
+  s_last_year = -1;
+  s_last_battery_pct = -1;
   date_layer_update_battery();
 }
 
 void date_layer_update_battery(void) {
   if (!s_battery_layer) return;
-  layer_set_hidden(s_battery_layer, !settings_standalone_battery());
-  layer_mark_dirty(s_battery_layer);
+  bool was_hidden = layer_get_hidden(s_battery_layer);
+  bool show = settings_standalone_battery();
+  layer_set_hidden(s_battery_layer, !show);
+  if (!show) return;
+  int pct = CLAMP(battery_state_service_peek().charge_percent, 0, 100);
+  if (was_hidden || pct != s_last_battery_pct) {
+    s_last_battery_pct = pct;
+    layer_mark_dirty(s_battery_layer);
+  }
 }
 
 void date_layer_update(struct tm *t) {
+  if (t->tm_yday == s_last_yday && t->tm_year == s_last_year) return;
+  s_last_yday = t->tm_yday;
+  s_last_year = t->tm_year;
+
   strftime(s_dow_buf,  sizeof(s_dow_buf),  "%a",    t);
   strftime(s_date_buf, sizeof(s_date_buf), "%d %b", t);
   str_to_upper(s_dow_buf);
   str_to_upper(s_date_buf);
   text_layer_set_text(s_dow_layer,  s_dow_buf);
   text_layer_set_text(s_date_layer, s_date_buf);
-  if (s_battery_layer) layer_mark_dirty(s_battery_layer);
+  update_battery_line_width();
+  if (s_battery_layer && settings_standalone_battery()) {
+    layer_mark_dirty(s_battery_layer);
+  }
 }
 
 void date_layer_apply_theme(void) {
   text_layer_set_text_color(s_dow_layer,  INDICATOR_TEXT_COLOR);
   text_layer_set_text_color(s_date_layer, INDICATOR_TEXT_COLOR);
+  s_last_battery_pct = -1;
   date_layer_update_battery();
 }
 

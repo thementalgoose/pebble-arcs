@@ -13,6 +13,47 @@
 #include "weather.h"
 
 static Window *s_window;
+static bool    s_health_sub  = false;
+static bool    s_battery_sub = false;
+static bool    s_conn_sub    = false;
+
+static void tick_handler(struct tm *tick_time, TimeUnits units_changed);
+static void battery_handler(BatteryChargeState state);
+static void bluetooth_handler(bool connected);
+static void health_handler(HealthEventType event, void *context);
+
+static void sync_service_subscriptions(void) {
+  bool need_health = quadrants_has_health_metric();
+  if (need_health && !s_health_sub) {
+    health_service_events_subscribe(health_handler, NULL);
+    s_health_sub = true;
+  } else if (!need_health && s_health_sub) {
+    health_service_events_unsubscribe();
+    s_health_sub = false;
+  }
+
+  bool need_battery = quadrants_has_battery_metric() ||
+                      settings_standalone_battery() ||
+                      settings_dot_battery();
+  if (need_battery && !s_battery_sub) {
+    battery_state_service_subscribe(battery_handler);
+    s_battery_sub = true;
+  } else if (!need_battery && s_battery_sub) {
+    battery_state_service_unsubscribe();
+    s_battery_sub = false;
+  }
+
+  bool need_conn = settings_disconnect_indicator();
+  if (need_conn && !s_conn_sub) {
+    connection_service_subscribe((ConnectionHandlers){
+      .pebble_app_connection_handler = bluetooth_handler,
+    });
+    s_conn_sub = true;
+  } else if (!need_conn && s_conn_sub) {
+    connection_service_unsubscribe();
+    s_conn_sub = false;
+  }
+}
 
 static GRect effective_bounds(Layer *root) {
   GRect bounds = layer_get_unobstructed_bounds(root);
@@ -33,9 +74,9 @@ static void relayout_layers(Layer *root, bool animate_bottom) {
   indicators_bottom_resize(unobstructed, quadrants_has_bottom_indicator(), animate_bottom);
 }
 
-static void render_and_relayout(bool allow_anim) {
+static void render_and_relayout(uint32_t category_mask, bool allow_anim) {
   bool had_bottom = quadrants_has_bottom_indicator();
-  quadrants_render_all();
+  quadrants_render_category(category_mask);
   if (had_bottom != quadrants_has_bottom_indicator() && s_window && window_is_loaded(s_window)) {
     relayout_layers(window_get_root_layer(s_window), allow_anim && quadrants_has_bottom_indicator());
   }
@@ -73,12 +114,17 @@ static void weather_request_update(void) {
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   uint32_t changed = settings_handle_inbox(iter);
+  uint32_t render_mask = 0;
+
   if (changed & SETTINGS_CHANGED_THEME) {
     apply_theme_to_window();
   } else {
     if (changed & SETTINGS_CHANGED_INDICATORS) indicators_layer_apply_theme();
     if (changed & SETTINGS_CHANGED_DESIGN)     design_layer_apply_theme();
     if (changed & SETTINGS_CHANGED_BATTERY)    date_layer_update_battery();
+  }
+  if (changed & SETTINGS_CHANGED_WEATHER_UNIT) {
+    render_mask |= QUAD_CAT_WEATHER | QUAD_CAT_REMOTE;
   }
 
   // Indicator 1–5 configuration (options, colours for 1–4, range bounds)
@@ -98,15 +144,15 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     for (int i = 0; i < INDICATOR_COUNT; i++) {
       IndicatorSlot slot = (IndicatorSlot)i;
       Tuple *t = dict_find(iter, k_slot_cfg[i].opt_key);
-      if (t) quadrants_set_option(slot, tuple_to_int(t));
+      if (t && quadrants_set_option(slot, tuple_to_int(t))) render_mask |= QUAD_CAT_ALL;
       if (i < INDICATOR_ARC_COUNT) {
         t = dict_find(iter, k_slot_cfg[i].col_key);
-        if (t) quadrants_set_color(slot, GColorFromHEX(t->value->int32));
+        if (t && quadrants_set_color(slot, GColorFromHEX(t->value->int32))) render_mask |= QUAD_CAT_ALL;
       }
       t = dict_find(iter, k_slot_cfg[i].min_key);
-      if (t) quadrants_set_min(slot, tuple_to_int(t));
+      if (t && quadrants_set_min(slot, tuple_to_int(t))) render_mask |= QUAD_CAT_ALL;
       t = dict_find(iter, k_slot_cfg[i].max_key);
-      if (t) quadrants_set_max(slot, tuple_to_int(t));
+      if (t && quadrants_set_max(slot, tuple_to_int(t))) render_mask |= QUAD_CAT_ALL;
     }
   }
 
@@ -130,23 +176,33 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
         Tuple *st = dict_find(iter, k_slot_data_keys[i].text_key);
         int val = vt ? tuple_to_int(vt) : 0;
         const char *txt = (st && st->type == TUPLE_CSTRING) ? st->value->cstring : "";
-        metrics_set_slot_data((IndicatorSlot)i, (SlotDataType)tuple_to_int(tt), val, txt);
+        if (metrics_set_slot_data((IndicatorSlot)i, (SlotDataType)tuple_to_int(tt), val, txt)) {
+          render_mask |= QUAD_CAT_REMOTE;
+        }
       }
     }
   }
 
   // Legacy Open-Meteo weather data
   Tuple *t = dict_find(iter, MESSAGE_KEY_WeatherTemperature);
-  if (t) weather_set_temperature(tuple_to_int(t));
+  if (t && weather_set_temperature(tuple_to_int(t))) {
+    render_mask |= QUAD_CAT_WEATHER;
+  }
 
   t = dict_find(iter, MESSAGE_KEY_WeatherCondition);
-  if (t) weather_set_condition(tuple_to_int(t));
+  if (t && weather_set_condition(tuple_to_int(t))) {
+    render_mask |= QUAD_CAT_WEATHER;
+  }
+
+  sync_service_subscriptions();
 
   if (weather_should_update() && !weather_has_data()) {
     weather_request_update();
   }
 
-  render_and_relayout(true);
+  if (render_mask != 0) {
+    render_and_relayout(render_mask, true);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -155,7 +211,10 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   time_layer_update(tick_time);
-  date_layer_update(tick_time);
+  if (units_changed & DAY_UNIT) {
+    date_layer_update(tick_time);
+    render_and_relayout(QUAD_CAT_DATE, false);
+  }
   int interval = settings_weather_update_interval();
   if (interval > 0 && tick_time->tm_min % interval == 0 && weather_should_update()) {
     weather_request_update();
@@ -163,20 +222,28 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 }
 
 static void battery_handler(BatteryChargeState state) {
-  render_and_relayout(true);
-  date_layer_update_battery();
-  design_layer_apply_theme();
+  if (quadrants_has_battery_metric()) {
+    render_and_relayout(QUAD_CAT_BATTERY, true);
+  }
+  if (settings_standalone_battery()) {
+    date_layer_update_battery();
+  }
+  if (settings_dot_battery()) {
+    design_layer_update_battery();
+  }
 }
 
 static void bluetooth_handler(bool connected) {
-  indicators_layer_apply_theme();
+  indicators_layer_mark_dirty();
 }
 
 static void health_handler(HealthEventType event, void *context) {
-  if (event == HealthEventMovementUpdate  ||
-      event == HealthEventHeartRateUpdate ||
-      event == HealthEventSignificantUpdate) {
-    render_and_relayout(true);
+  if (event == HealthEventHeartRateUpdate) {
+    render_and_relayout(QUAD_CAT_HEALTH_HR, true);
+  } else if (event == HealthEventMovementUpdate) {
+    render_and_relayout(QUAD_CAT_HEALTH_ACTIVITY, true);
+  } else if (event == HealthEventSignificantUpdate) {
+    render_and_relayout(QUAD_CAT_HEALTH, true);
   }
 }
 
@@ -239,7 +306,8 @@ static void init(void) {
   metrics_restore_cached_values();
 
   app_message_register_inbox_received(inbox_received_handler);
-  app_message_open(app_message_inbox_size_maximum(), app_message_outbox_size_maximum());
+  app_message_open(MIN(1024, (int)app_message_inbox_size_maximum()),
+                   MIN(128,  (int)app_message_outbox_size_maximum()));
 
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
@@ -248,21 +316,19 @@ static void init(void) {
   });
   window_stack_push(s_window, true);
 
-  if (weather_should_update()) {
+  if (weather_should_update() && weather_is_stale(settings_weather_update_interval())) {
     weather_request_update();
   }
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
-  battery_state_service_subscribe(battery_handler);
-  health_service_events_subscribe(health_handler, NULL);
-  connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = bluetooth_handler });
+  sync_service_subscriptions();
 }
 
 static void deinit(void) {
   tick_timer_service_unsubscribe();
-  battery_state_service_unsubscribe();
-  health_service_events_unsubscribe();
-  connection_service_unsubscribe();
+  if (s_battery_sub) battery_state_service_unsubscribe();
+  if (s_health_sub)  health_service_events_unsubscribe();
+  if (s_conn_sub)    connection_service_unsubscribe();
   window_destroy(s_window);
 }
 
