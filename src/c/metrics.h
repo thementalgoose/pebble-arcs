@@ -56,15 +56,15 @@ typedef struct {
   int  percent;
 } MetricResult;
 
-// Store raw remote data for an indicator slot (0..4) and persist it.
+// Store raw remote data for a remote slot (0..REMOTE_SLOT_COUNT-1) and persist it.
 // Returns true if the stored data changed.
-bool metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text);
+bool metrics_set_slot_data(int slot, SlotDataType type, int value, const char *text);
 
 // Reset a slot's cached remote data (e.g. when its configured option changes).
-void metrics_clear_slot_data(IndicatorSlot slot);
+void metrics_clear_slot_data(int slot);
 
 // Restore cached slot values and heart rate from persistent storage.
 void metrics_restore_cached_values(void);
 
-// Compute a MetricResult for the given slot & option using [min_val, max_val].
-MetricResult metrics_fetch(IndicatorSlot slot, MetricOption option, int min_val, int max_val);
+// Compute a MetricResult for the given remote slot & option using [min_val, max_val].
+MetricResult metrics_fetch(int slot, MetricOption option, int min_val, int max_val);

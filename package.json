@@ -78,7 +78,17 @@
       "Slot4_Text",
       "Slot5_Type",
       "Slot5_Value",
-      "Slot5_Text"
+      "Slot5_Text",
+      "Bottom_Options",
+      "Slot6_Type",
+      "Slot6_Value",
+      "Slot6_Text",
+      "Slot7_Type",
+      "Slot7_Value",
+      "Slot7_Text",
+      "Slot8_Type",
+      "Slot8_Value",
+      "Slot8_Text"
     ],
     "resources": {
       "media": [

@@ -32,20 +32,22 @@ let pluginOptions = [
   { label: "Weather Hourly Temp",    value: 24 },
   { label: "Weather Condition",      value: 32 },
   { label: "Weather Condition Code", value: 33 },
-  { label: "Music Playing",       value: 25, hidden: true },
-  { label: "Music Title",         value: 26, hidden: true },
-  { label: "Music Artist",        value: 27, hidden: true },
-  { label: "Music Album",         value: 28, hidden: true },
+  { label: "Music Playing",          value: 25 },
+  { label: "Music Title",            value: 26 },
+  { label: "Music Artist",           value: 27 },
+  { label: "Music Album",            value: 28 },
   { label: "Notification Title",     value: 29, hidden: true },
   { label: "Notification Body",      value: 30, hidden: true },
   { label: "Notification App",       value: 31, hidden: true },
+];
+let complicationOptions = [
   { label: "Complication Slot 1", value: 12 },
   { label: "Complication Slot 2", value: 13 },
   { label: "Complication Slot 3", value: 14 },
   { label: "Complication Slot 4", value: 15 },
   { label: "Complication Slot 5", value: 16 },
 ];
-let options = indicatorOptions.concat(pluginOptions);
+let options = indicatorOptions.concat(pluginOptions, complicationOptions);
 
 let DEFAULT_DARK_THEME = true;
 
@@ -141,13 +143,15 @@ INDICATORS.forEach(function(ind) {
   defaults[ind.id + '_Min'] = defaultBound(ind.defaultOption, 'min');
   defaults[ind.id + '_Max'] = defaultBound(ind.defaultOption, 'max');
 });
+defaults.Bottom_Options = [];
 
 let indicatorSections = [
-  { title: "Date",        options: dateOptions },
-  { title: "Health",      options: healthOptions },
-  { title: "Watch",       options: watchOptions },
-  { title: "Plugin Data", options: pluginOptions },
-  { title: "Weather",     subtitle: "Legacy setting \u2014 using Plugin Data options is preferred.", options: weatherOptions },
+  { title: "Date",          options: dateOptions },
+  { title: "Health",        options: healthOptions },
+  { title: "Watch",         options: watchOptions },
+  { title: "Plugin Data",   options: pluginOptions },
+  { title: "Complications", id: "complications", options: complicationOptions },
+  { title: "Weather",       subtitle: "Legacy setting \u2014 using Plugin Data options is preferred.", options: weatherOptions },
 ];
 
 module.exports = {

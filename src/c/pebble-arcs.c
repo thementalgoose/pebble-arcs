@@ -127,28 +127,25 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     render_mask |= QUAD_CAT_WEATHER | QUAD_CAT_REMOTE;
   }
 
-  // Indicator 1–5 configuration (options, colours for 1–4, range bounds)
+  // Indicator 1–4 configuration (options, colours, range bounds)
   {
     const struct {
       uint32_t opt_key;
       uint32_t col_key;
       uint32_t min_key;
       uint32_t max_key;
-    } k_slot_cfg[INDICATOR_COUNT] = {
+    } k_slot_cfg[INDICATOR_ARC_COUNT] = {
       { MESSAGE_KEY_TopLeft_Option,     MESSAGE_KEY_TopLeft_Colour,     MESSAGE_KEY_TopLeft_Min,     MESSAGE_KEY_TopLeft_Max     },
       { MESSAGE_KEY_TopRight_Option,    MESSAGE_KEY_TopRight_Colour,    MESSAGE_KEY_TopRight_Min,    MESSAGE_KEY_TopRight_Max    },
       { MESSAGE_KEY_BottomLeft_Option,  MESSAGE_KEY_BottomLeft_Colour,  MESSAGE_KEY_BottomLeft_Min,  MESSAGE_KEY_BottomLeft_Max  },
       { MESSAGE_KEY_BottomRight_Option, MESSAGE_KEY_BottomRight_Colour, MESSAGE_KEY_BottomRight_Min, MESSAGE_KEY_BottomRight_Max },
-      { MESSAGE_KEY_Bottom_Option,      0,                              MESSAGE_KEY_Bottom_Min,      MESSAGE_KEY_Bottom_Max      },
     };
-    for (int i = 0; i < INDICATOR_COUNT; i++) {
+    for (int i = 0; i < INDICATOR_ARC_COUNT; i++) {
       IndicatorSlot slot = (IndicatorSlot)i;
       Tuple *t = dict_find(iter, k_slot_cfg[i].opt_key);
       if (t && quadrants_set_option(slot, tuple_to_int(t))) render_mask |= QUAD_CAT_ALL;
-      if (i < INDICATOR_ARC_COUNT) {
-        t = dict_find(iter, k_slot_cfg[i].col_key);
-        if (t && quadrants_set_color(slot, GColorFromHEX(t->value->int32))) render_mask |= QUAD_CAT_ALL;
-      }
+      t = dict_find(iter, k_slot_cfg[i].col_key);
+      if (t && quadrants_set_color(slot, GColorFromHEX(t->value->int32))) render_mask |= QUAD_CAT_ALL;
       t = dict_find(iter, k_slot_cfg[i].min_key);
       if (t && quadrants_set_min(slot, tuple_to_int(t))) render_mask |= QUAD_CAT_ALL;
       t = dict_find(iter, k_slot_cfg[i].max_key);
@@ -156,27 +153,47 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     }
   }
 
-  // Raw remote data for Indicator slots 1–5
+  // Indicator 5 (Bottom) multi-value configuration
+  {
+    Tuple *bt = dict_find(iter, MESSAGE_KEY_Bottom_Options);
+    if (bt && bt->type == TUPLE_CSTRING) {
+      if (quadrants_set_bottom_options(bt->value->cstring)) render_mask |= QUAD_CAT_ALL;
+    } else {
+      Tuple *legacy = dict_find(iter, MESSAGE_KEY_Bottom_Option);
+      if (legacy) {
+        char buf[16];
+        int v = tuple_to_int(legacy);
+        if (v >= 0) snprintf(buf, sizeof(buf), "%d", v);
+        else buf[0] = '\0';
+        if (quadrants_set_bottom_options(buf)) render_mask |= QUAD_CAT_ALL;
+      }
+    }
+  }
+
+  // Raw remote data for slots 1–8 (1–4 arcs, 5–8 bottom items)
   {
     const struct {
       uint32_t type_key;
       uint32_t val_key;
       uint32_t text_key;
-    } k_slot_data_keys[INDICATOR_COUNT] = {
+    } k_slot_data_keys[REMOTE_SLOT_COUNT] = {
       { MESSAGE_KEY_Slot1_Type, MESSAGE_KEY_Slot1_Value, MESSAGE_KEY_Slot1_Text },
       { MESSAGE_KEY_Slot2_Type, MESSAGE_KEY_Slot2_Value, MESSAGE_KEY_Slot2_Text },
       { MESSAGE_KEY_Slot3_Type, MESSAGE_KEY_Slot3_Value, MESSAGE_KEY_Slot3_Text },
       { MESSAGE_KEY_Slot4_Type, MESSAGE_KEY_Slot4_Value, MESSAGE_KEY_Slot4_Text },
       { MESSAGE_KEY_Slot5_Type, MESSAGE_KEY_Slot5_Value, MESSAGE_KEY_Slot5_Text },
+      { MESSAGE_KEY_Slot6_Type, MESSAGE_KEY_Slot6_Value, MESSAGE_KEY_Slot6_Text },
+      { MESSAGE_KEY_Slot7_Type, MESSAGE_KEY_Slot7_Value, MESSAGE_KEY_Slot7_Text },
+      { MESSAGE_KEY_Slot8_Type, MESSAGE_KEY_Slot8_Value, MESSAGE_KEY_Slot8_Text },
     };
-    for (int i = 0; i < INDICATOR_COUNT; i++) {
+    for (int i = 0; i < REMOTE_SLOT_COUNT; i++) {
       Tuple *tt = dict_find(iter, k_slot_data_keys[i].type_key);
       if (tt) {
         Tuple *vt = dict_find(iter, k_slot_data_keys[i].val_key);
         Tuple *st = dict_find(iter, k_slot_data_keys[i].text_key);
         int val = vt ? tuple_to_int(vt) : 0;
         const char *txt = (st && st->type == TUPLE_CSTRING) ? st->value->cstring : "";
-        if (metrics_set_slot_data((IndicatorSlot)i, (SlotDataType)tuple_to_int(tt), val, txt)) {
+        if (metrics_set_slot_data(i, (SlotDataType)tuple_to_int(tt), val, txt)) {
           render_mask |= QUAD_CAT_REMOTE;
         }
       }
