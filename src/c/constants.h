@@ -85,6 +85,8 @@
 #define INNER_TEXT_PADDING      4
 #define BOTTOM_INDICATOR_FONT   fonts_get_system_font(FONT_KEY_GOTHIC_18)
 #define BOTTOM_INDICATOR_HEIGHT 22
+#define MAX_BOTTOM_INDICATORS   4
+#define REMOTE_SLOT_COUNT       (4 + MAX_BOTTOM_INDICATORS)
 
 // ---------------------------------------------------------------------------
 // Themes — runtime color globals (set by theme_apply in pebble-arcs.c)
@@ -185,7 +187,8 @@ enum {
   PERSIST_KEY_CACHED_WEATHER_TEMP  = 0xFEF1,
   PERSIST_KEY_CACHED_WEATHER_COND  = 0xFEF2,
   PERSIST_KEY_CACHED_WEATHER_TIME  = 0xFEF4,
-  PERSIST_KEY_SLOT_TYPE_BASE       = 0xFF00, // + slot (0..4 -> 0xFF00..0xFF04)
-  PERSIST_KEY_SLOT_VAL_BASE        = 0xFF10, // + slot (0..4 -> 0xFF10..0xFF14)
-  PERSIST_KEY_SLOT_TEXT_BASE       = 0xFF20, // + slot (0..4 -> 0xFF20..0xFF24)
+  PERSIST_KEY_BOTTOM_OPTIONS       = 0xFEF5,
+  PERSIST_KEY_SLOT_TYPE_BASE       = 0xFF00, // + slot (0..7 -> 0xFF00..0xFF07)
+  PERSIST_KEY_SLOT_VAL_BASE        = 0xFF10, // + slot (0..7 -> 0xFF10..0xFF17)
+  PERSIST_KEY_SLOT_TEXT_BASE       = 0xFF20, // + slot (0..7 -> 0xFF20..0xFF27)
 };

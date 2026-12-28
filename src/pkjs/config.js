@@ -32,10 +32,10 @@ let pluginOptions = [
   { label: "Weather Hourly Temp",    value: 24 },
   { label: "Weather Condition",      value: 32 },
   { label: "Weather Condition Code", value: 33 },
-  { label: "Music Playing",       value: 25, hidden: true },
-  { label: "Music Title",         value: 26, hidden: true },
-  { label: "Music Artist",        value: 27, hidden: true },
-  { label: "Music Album",         value: 28, hidden: true },
+  { label: "Music Playing",       value: 25 },
+  { label: "Music Title",         value: 26 },
+  { label: "Music Artist",        value: 27 },
+  { label: "Music Album",         value: 28 },
   { label: "Notification Title",     value: 29, hidden: true },
   { label: "Notification Body",      value: 30, hidden: true },
   { label: "Notification App",       value: 31, hidden: true },
@@ -141,6 +141,7 @@ INDICATORS.forEach(function(ind) {
   defaults[ind.id + '_Min'] = defaultBound(ind.defaultOption, 'min');
   defaults[ind.id + '_Max'] = defaultBound(ind.defaultOption, 'max');
 });
+defaults.Bottom_Options = [];
 
 let indicatorSections = [
   { title: "Date",        options: dateOptions },

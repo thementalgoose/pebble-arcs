@@ -26,6 +26,7 @@ void quadrants_render_category(uint32_t category_mask);
 // Update the option, colour (slots 1–4), or range bounds for an indicator slot and persist.
 // Return true if the value actually changed.
 bool quadrants_set_option(IndicatorSlot slot, int option);
+bool quadrants_set_bottom_options(const char *csv);
 bool quadrants_set_color(IndicatorSlot slot, GColor color);
 bool quadrants_set_min(IndicatorSlot slot, int min_val);
 bool quadrants_set_max(IndicatorSlot slot, int max_val);

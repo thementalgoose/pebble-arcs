@@ -12,15 +12,15 @@ typedef struct {
   char         text[64];
 } RemoteSlotData;
 
-static RemoteSlotData s_slot_data[INDICATOR_COUNT];
+static RemoteSlotData s_slot_data[REMOTE_SLOT_COUNT];
 static int s_cached_heart_rate = -1;
 
 // ---------------------------------------------------------------------------
 // Remote slot persistence
 // ---------------------------------------------------------------------------
 
-bool metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, const char *text) {
-  if (slot >= INDICATOR_COUNT) return false;
+bool metrics_set_slot_data(int slot, SlotDataType type, int value, const char *text) {
+  if (slot < 0 || slot >= REMOTE_SLOT_COUNT) return false;
   char buf[64];
   snprintf(buf, sizeof(buf), "%s", text ? text : "");
 
@@ -37,7 +37,7 @@ bool metrics_set_slot_data(IndicatorSlot slot, SlotDataType type, int value, con
   return true;
 }
 
-void metrics_clear_slot_data(IndicatorSlot slot) {
+void metrics_clear_slot_data(int slot) {
   metrics_set_slot_data(slot, SLOT_DATA_UNAVAILABLE, 0, "");
 }
 
@@ -48,7 +48,7 @@ static void metrics_cache_heart_rate(int bpm) {
 }
 
 void metrics_restore_cached_values(void) {
-  for (int i = 0; i < INDICATOR_COUNT; i++) {
+  for (int i = 0; i < REMOTE_SLOT_COUNT; i++) {
     RemoteSlotData *d = &s_slot_data[i];
     d->type = SLOT_DATA_UNAVAILABLE;
     d->value = 0;
@@ -95,8 +95,8 @@ static void format_temperature(MetricResult *r, int temp_c, int min_val, int max
   r->percent = percent_in_range(temp, min_val, max_val);
 }
 
-static void format_remote_slot(MetricResult *r, IndicatorSlot slot, int min_val, int max_val) {
-  if (slot >= INDICATOR_COUNT) return;
+static void format_remote_slot(MetricResult *r, int slot, int min_val, int max_val) {
+  if (slot < 0 || slot >= REMOTE_SLOT_COUNT) return;
   const RemoteSlotData *d = &s_slot_data[slot];
 
   switch (d->type) {
@@ -129,7 +129,7 @@ static void format_remote_slot(MetricResult *r, IndicatorSlot slot, int min_val,
 // Fetch
 // ---------------------------------------------------------------------------
 
-MetricResult metrics_fetch(IndicatorSlot slot, MetricOption option, int min_val, int max_val) {
+MetricResult metrics_fetch(int slot, MetricOption option, int min_val, int max_val) {
   MetricResult r;
   snprintf(r.label, sizeof(r.label), "-");
   r.percent = 0;

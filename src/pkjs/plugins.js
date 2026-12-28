@@ -1,7 +1,9 @@
 var cfg = require('./config');
 var comps = require('./complications');
 
-var INDICATOR_KEYS = cfg.indicators.map(function(ind) { return ind.id; });
+var ARC_KEYS = cfg.indicators.filter(function(ind) { return ind.hasColor; }).map(function(ind) { return ind.id; });
+var BOTTOM_BASE_SLOT = ARC_KEYS.length;
+var MAX_BOTTOM_ITEMS = 4;
 var OPTION_COMPLICATION_BASE = 11; // slot n (1..5) has option value 11 + n
 var SLOT_COUNT = 5;
 
@@ -139,30 +141,38 @@ function subscribeComplication(slotIdx, compSlot) {
   };
 }
 
+function syncSlotSub(slotIdx, opt) {
+  var src = DEDICATED_SOURCES[opt];
+  var isComp = isComplicationOption(opt);
+
+  if (!src && !isComp) {
+    stopSlotSub(slotIdx);
+    return;
+  }
+
+  if (!pluginsSupported()) {
+    stopSlotSub(slotIdx);
+    sendSlotData(slotIdx, comps.UNSUPPORTED);
+    return;
+  }
+
+  if (slotSubs[slotIdx] && slotSubs[slotIdx].opt === opt) return;
+  stopSlotSub(slotIdx);
+
+  slotSubs[slotIdx] = isComp
+    ? subscribeComplication(slotIdx, opt - OPTION_COMPLICATION_BASE)
+    : subscribeDedicated(slotIdx, src);
+  slotSubs[slotIdx].opt = opt;
+}
+
 function syncSubscriptions(settings) {
-  for (var i = 0; i < INDICATOR_KEYS.length; i++) {
-    var opt = parseInt(settings[INDICATOR_KEYS[i] + '_Option'], 10);
-    var src = DEDICATED_SOURCES[opt];
-    var isComp = isComplicationOption(opt);
-
-    if (!src && !isComp) {
-      stopSlotSub(i);
-      continue;
-    }
-
-    if (!pluginsSupported()) {
-      stopSlotSub(i);
-      sendSlotData(i, comps.UNSUPPORTED);
-      continue;
-    }
-
-    if (slotSubs[i] && slotSubs[i].opt === opt) continue;
-    stopSlotSub(i);
-
-    slotSubs[i] = isComp
-      ? subscribeComplication(i, opt - OPTION_COMPLICATION_BASE)
-      : subscribeDedicated(i, src);
-    slotSubs[i].opt = opt;
+  for (var i = 0; i < ARC_KEYS.length; i++) {
+    syncSlotSub(i, parseInt(settings[ARC_KEYS[i] + '_Option'], 10));
+  }
+  var bottomOpts = Array.isArray(settings.Bottom_Options) ? settings.Bottom_Options : [];
+  for (var b = 0; b < MAX_BOTTOM_ITEMS; b++) {
+    var opt = b < bottomOpts.length ? parseInt(bottomOpts[b], 10) : -1;
+    syncSlotSub(BOTTOM_BASE_SLOT + b, opt);
   }
 }
 
