@@ -96,6 +96,15 @@ Pebble.addEventListener('webviewclosed', function(e) {
     console.log('Bad config response: ' + err.message);
     return;
   }
+  if (settings && settings.__refresh) {
+    var reopen = settings.__reopen || null;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings.settings || {}));
+    plugins.getStatus(function(status) {
+      var html = configPage.build(loadSettings(), status, reopen);
+      Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    });
+    return;
+  }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   var loaded = loadSettings();
   Pebble.sendAppMessage(toWire(loaded),

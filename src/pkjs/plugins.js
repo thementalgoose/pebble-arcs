@@ -32,6 +32,10 @@ var CATEGORY_PERMISSION = { weather: 'Location', calendar: 'Calendar', music: 'R
 
 var slotSubs = {};
 var lastSent = {};
+var compSub = null;
+var cachedCompEntries = null;
+var compWatchers = {};
+var compWaiters = [];
 
 function pluginsSupported() {
   return typeof Pebble.subscribeToSource === 'function';
@@ -102,42 +106,80 @@ function subscribeDedicated(slotIdx, src) {
   };
 }
 
+function flushCompWaiters(entries) {
+  if (!compWaiters.length) return;
+  var cbs = compWaiters.slice();
+  compWaiters = [];
+  for (var i = 0; i < cbs.length; i++) cbs[i](entries);
+}
+
+function ensureComplicationsSub() {
+  if (!pluginsSupported()) return false;
+  if (compSub) return true;
+  compSub = {}; // guard against synchronous onData before subscribeToSource returns
+  try {
+    var sub = Pebble.subscribeToSource({
+      category: 'preferences',
+      item: 'complications',
+      onData: function(update) {
+        var entries = {};
+        for (var n = 1; n <= SLOT_COUNT; n++) entries[n] = complicationEntry(update, n);
+        cachedCompEntries = entries;
+        flushCompWaiters(entries);
+        Object.keys(compWatchers).forEach(function(k) {
+          compWatchers[k](entries);
+        });
+      },
+      onError: function() {
+        flushCompWaiters(cachedCompEntries);
+      }
+    });
+    compSub = sub || {};
+    return true;
+  } catch (e) {
+    compSub = null;
+    flushCompWaiters(null);
+    return false;
+  }
+}
+
 function subscribeComplication(slotIdx, compSlot) {
   var inner = null;
   var innerKey = null;
   function stopInner() { if (inner) { inner.unsubscribe(); inner = null; } innerKey = null; }
 
-  var outer = Pebble.subscribeToSource({
-    category: 'preferences',
-    item: 'complications',
-    onData: function(update) {
-      var e = complicationEntry(update, compSlot);
-      if (!e) { stopInner(); sendSlotData(slotIdx, comps.UNSUPPORTED); return; }
-      var key = [e.category, e.item, e.property, e.index].join('/');
-      if (key === innerKey) return;
-      stopInner();
-      innerKey = key;
-      inner = Pebble.subscribeToSource({
-        category: e.category,
-        item: e.item,
-        properties: [e.property],
-        onData: function(u) {
-          var inst = u && u.instances && u.instances[e.index];
-          var prop = inst && inst.properties && inst.properties[e.property];
-          sendSlotData(slotIdx, comps.toRawData(prop, e.property));
-        },
-        onError: function(err) {
-          console.log('Complication ' + compSlot + ' error: ' + (err && err.code));
-          sendSlotData(slotIdx, err && err.code === 'PERMISSION_DENIED' ? comps.NO_PERMISSION : comps.UNSUPPORTED);
-        }
-      });
-    },
-    onError: function() { sendSlotData(slotIdx, comps.UNSUPPORTED); }
-  });
+  function applyEntries(entries) {
+    var e = entries && entries[compSlot];
+    if (!e) { stopInner(); sendSlotData(slotIdx, comps.UNSUPPORTED); return; }
+    var key = [e.category, e.item, e.property, e.index].join('/');
+    if (key === innerKey) return;
+    stopInner();
+    innerKey = key;
+    inner = Pebble.subscribeToSource({
+      category: e.category,
+      item: e.item,
+      properties: [e.property],
+      onData: function(u) {
+        var inst = u && u.instances && u.instances[e.index];
+        var prop = inst && inst.properties && inst.properties[e.property];
+        sendSlotData(slotIdx, comps.toRawData(prop, e.property));
+      },
+      onError: function(err) {
+        console.log('Complication ' + compSlot + ' error: ' + (err && err.code));
+        sendSlotData(slotIdx, err && err.code === 'PERMISSION_DENIED' ? comps.NO_PERMISSION : comps.UNSUPPORTED);
+      }
+    });
+  }
+
+  ensureComplicationsSub();
+  compWatchers[slotIdx] = applyEntries;
+  if (cachedCompEntries !== null) {
+    applyEntries(cachedCompEntries);
+  }
 
   return {
     opt: null,
-    stop: function() { stopInner(); outer.unsubscribe(); delete lastSent[slotIdx]; }
+    stop: function() { delete compWatchers[slotIdx]; stopInner(); delete lastSent[slotIdx]; }
   };
 }
 
@@ -166,6 +208,7 @@ function syncSlotSub(slotIdx, opt) {
 }
 
 function syncSubscriptions(settings) {
+  ensureComplicationsSub();
   for (var i = 0; i < ARC_KEYS.length; i++) {
     syncSlotSub(i, parseInt(settings[ARC_KEYS[i] + '_Option'], 10));
   }
@@ -180,28 +223,31 @@ function syncSubscriptions(settings) {
 // Config page: which plugin options can be selected right now?
 // ---------------------------------------------------------------------------
 
+function refreshComplicationsSub() {
+  if (compSub && typeof compSub.unsubscribe === 'function') {
+    try { compSub.unsubscribe(); } catch (e) {}
+  }
+  compSub = null;
+  return ensureComplicationsSub();
+}
+
 function readComplicationEntries(cb) {
   var done = false;
-  var sub = null;
-  function finish(entries) {
+  function onReady(entries) {
     if (done) return;
     done = true;
-    try { if (sub) sub.unsubscribe(); } catch (e) {}
     cb(entries);
   }
-  setTimeout(function() { finish(null); }, 2000);
-  try {
-    sub = Pebble.subscribeToSource({
-      category: 'preferences',
-      item: 'complications',
-      onData: function(update) {
-        var entries = {};
-        for (var n = 1; n <= SLOT_COUNT; n++) entries[n] = complicationEntry(update, n);
-        finish(entries);
-      },
-      onError: function() { finish(null); }
-    });
-  } catch (e) { finish(null); }
+  compWaiters.push(onReady);
+  setTimeout(function() {
+    if (done) return;
+    var idx = compWaiters.indexOf(onReady);
+    if (idx !== -1) compWaiters.splice(idx, 1);
+    onReady(cachedCompEntries);
+  }, 800);
+  if (!refreshComplicationsSub()) {
+    onReady(cachedCompEntries);
+  }
 }
 
 function queryPermission(name) {
