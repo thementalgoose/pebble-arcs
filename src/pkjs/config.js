@@ -65,10 +65,10 @@ if (platform === 'emery') {
 }
 
 let INDICATORS = [
-  { id: "TopLeft",     label: "Top Left",     cardClass: "tl", hasColor: true,  allowUnset: false, defaultOption: 3,  defaultColour: isColorWatch ? "f5e39a" : "ffffff" },
-  { id: "TopRight",    label: "Top Right",    cardClass: "tr", hasColor: true,  allowUnset: false, defaultOption: 1,  defaultColour: isColorWatch ? "a7d89b" : "ffffff" },
-  { id: "BottomLeft",  label: "Bottom Left",  cardClass: "bl", hasColor: true,  allowUnset: false, defaultOption: 4,  defaultColour: isColorWatch ? "f0a7a7" : "ffffff" },
-  { id: "BottomRight", label: "Bottom Right", cardClass: "br", hasColor: true,  allowUnset: false, defaultOption: 0,  defaultColour: isColorWatch ? "a6d0ff" : "ffffff" },
+  { id: "TopLeft",     label: "Top Left",     cardClass: "tl", hasColor: true,  allowUnset: false, defaultOption: 3,  defaultColour: isColorWatch ? "ffff00" : "ffffff" },
+  { id: "TopRight",    label: "Top Right",    cardClass: "tr", hasColor: true,  allowUnset: false, defaultOption: 1,  defaultColour: isColorWatch ? "00ff00" : "ffffff" },
+  { id: "BottomLeft",  label: "Bottom Left",  cardClass: "bl", hasColor: true,  allowUnset: false, defaultOption: 4,  defaultColour: isColorWatch ? "ff0000" : "ffffff" },
+  { id: "BottomRight", label: "Bottom Right", cardClass: "br", hasColor: true,  allowUnset: false, defaultOption: 0,  defaultColour: isColorWatch ? "00ffff" : "ffffff" },
   { id: "Bottom",      label: "Bottom",       cardClass: "",   hasColor: false, allowUnset: true,  defaultOption: -1, defaultColour: "ffffff" },
 ];
 
