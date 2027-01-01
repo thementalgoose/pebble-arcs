@@ -31,7 +31,7 @@ var CONDITION_CODES = {
   heavy_rain:       { label: '🌧️', percent: 50 },
   light_snow:       { label: '❄️',  percent: 38 },
   heavy_snow:       { label: '🌨️', percent: 25 },
-  rain_and_snow:    { label: '🌨️', percent: 13 },
+  rain_and_snow:    { label: '🌧️❄️', percent: 13 },
   generic:          { label: '-',   percent: 0 },
   unknown:          { label: '-',   percent: 0 },
   // Common condition aliases & weather provider strings
@@ -50,10 +50,10 @@ var CONDITION_CODES = {
   freezing_rain:    { label: '🌧️', percent: 50 },
   snow:             { label: '❄️',  percent: 30 },
   snow_showers:     { label: '🌨️', percent: 30 },
-  sleet:            { label: '🌨️', percent: 13 },
-  thunderstorm:     { label: '⛈️',  percent: 10 },
-  storm:            { label: '⛈️',  percent: 10 },
-  tstorm:           { label: '⛈️',  percent: 10 },
+  sleet:            { label: '🌧️❄️', percent: 13 },
+  thunderstorm:     { label: '⚡🌧️', percent: 10 },
+  storm:            { label: '⚡🌧️', percent: 10 },
+  tstorm:           { label: '⚡🌧️', percent: 10 },
   wind:             { label: '💨',  percent: 75 },
   windy:            { label: '💨',  percent: 75 },
   hail:             { label: '🧊',  percent: 20 }

@@ -321,17 +321,19 @@ function build(settings, pluginStatus, reopenId) {
     ${toggleRow('DisconnectIndicator')}
   </div>
   <div class="card">
+    <h2>Weather (Codes)</h2>
+    <div class="hint">
+      ${cfg.abbreviations.map(esc).join('<br>\n      ')}
+    </div>
+  </div>
+  <div class="card">
     <h2>Weather (Legacy)</h2>
-    <div class="hint">Uses GPS to fetch current weather from Open-Meteo. Select "Temperature" or "Weather" in the Weather section in an indicator to display this weather data.</div>
+    <div class="hint">Get weather but not from pebble plugins. Uses GPS to fetch current weather from Open-Meteo. Select "Temperature" or "Weather" in the Weather section in an indicator to display this weather data.</div>
     <div class="row">
       <label>Update interval</label>
       <button type="button" class="pick" id="WeatherUpdateInterval_pick"></button>
     </div>
     ${toggleRow('WeatherUseCelsius')}
-    <div class="hint">
-      Weather condition icons<br>
-      ${cfg.abbreviations.map(esc).join('<br>\n      ')}
-    </div>
   </div>
   <div class="ov" id="ov">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
