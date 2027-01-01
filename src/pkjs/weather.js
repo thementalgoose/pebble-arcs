@@ -14,7 +14,7 @@ function xhrRequest(url, type, callback) {
   xhr.send();
 }
 
-// WMO weather code -> condition index (0=CLR, 1=CLD, 2=OVR, 3=FOG, 4=DRZZ, 5=RAIN, 6=SNOW, 7=STRM)
+// WMO weather code -> condition index (0=☀️, 1=⛅, 2=☁️, 3=🌫️, 4=🌦️, 5=🌧️, 6=❄️, 7=⛈️)
 function weatherCodeToCondition(code) {
   console.log('Weather code: ' + code);
   if (code <= 1)  return 0;

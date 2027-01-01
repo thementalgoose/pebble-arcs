@@ -329,7 +329,7 @@ function build(settings, pluginStatus, reopenId) {
     </div>
     ${toggleRow('WeatherUseCelsius')}
     <div class="hint">
-      Weather condition abbreviations<br>
+      Weather condition icons<br>
       ${cfg.abbreviations.map(esc).join('<br>\n      ')}
     </div>
   </div>

@@ -96,23 +96,19 @@ let COLOR_LAYOUT = [
   ["00AA55", "55FF00", "55AA00", "55AA55", false   ]
 ]
 
-let abbreviations = [ 
-  "CLR: Clear", 
-  "CLD: Cloudy", 
-  "OVR: Overcast", 
-  "FOG: Fog", 
-  "DRZZ: Drizzle",
-  "RAIN: Rain", 
-  "SNOW: Snow", 
-  "STRM: Storm",
-  "SUN: Sun (plugin)",
-  "PCLD: Partly Cloudy (plugin)",
-  "LRN: Light Rain (plugin)",
-  "HRN: Heavy Rain (plugin)",
-  "LSNW: Light Snow (plugin)",
-  "HSNW: Heavy Snow (plugin)",
-  "RSNW: Rain & Snow (plugin)",
-  "--: Unknown (plugin)"
+let abbreviations = [
+  "☀️: Clear / Sun",
+  "⛅: Partly Cloudy",
+  "☁️: Cloudy / Overcast",
+  "🌫️: Fog / Mist / Haze",
+  "🌦️: Drizzle",
+  "🌧️: Rain / Showers",
+  "❄️: Snow / Light Snow",
+  "🌨️: Heavy Snow / Sleet",
+  "⛈️: Storm / Thunderstorm",
+  "💨: Wind",
+  "🧊: Hail",
+  "-: Unknown / Generic"
 ]
 let batteryDots = [
   "5 dots: 100% - 91%",
