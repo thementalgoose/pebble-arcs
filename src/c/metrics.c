@@ -217,7 +217,7 @@ MetricResult metrics_fetch(int slot, MetricOption option, int min_val, int max_v
     case METRIC_WEATHER_CONDITION: {
       if (weather_has_condition_data()) {
         static const char *condition_labels[] = {
-          "CLR", "CLD", "OVR", "FOG", "DRZZ", "RAIN", "SNOW", "STRM"
+          "☀️", "⛅", "☁️", "🌫️", "🌦️", "🌧️", "❄️", "⚡🌧️"
         };
         int cond = weather_get_condition();
         if (cond >= 0 && cond <= 7) {

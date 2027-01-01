@@ -96,23 +96,34 @@ let COLOR_LAYOUT = [
   ["00AA55", "55FF00", "55AA00", "55AA55", false   ]
 ]
 
-let abbreviations = [ 
-  "CLR: Clear", 
-  "CLD: Cloudy", 
-  "OVR: Overcast", 
-  "FOG: Fog", 
-  "DRZZ: Drizzle",
-  "RAIN: Rain", 
-  "SNOW: Snow", 
-  "STRM: Storm",
-  "SUN: Sun (plugin)",
-  "PCLD: Partly Cloudy (plugin)",
-  "LRN: Light Rain (plugin)",
-  "HRN: Heavy Rain (plugin)",
-  "LSNW: Light Snow (plugin)",
-  "HSNW: Heavy Snow (plugin)",
-  "RSNW: Rain & Snow (plugin)",
-  "--: Unknown (plugin)"
+let abbreviations = [
+  "☀️ \u2192 Sun",
+  "☀️ \u2192 Clear",
+  "☀️ \u2192 Mostly Clear",
+  "⛅ \u2192 Partly Cloudy",
+  "⛅ \u2192 Mostly Cloudy",
+  "☁️ \u2192 Cloudy",
+  "☁️ \u2192 Overcast",
+  "🌫️ \u2192 Fog",
+  "🌫️ \u2192 Mist",
+  "🌫️ \u2192 Haze",
+  "💨 \u2192 Windy",
+  "🌦️ \u2192 Drizzle",
+  "🌦️ \u2192 Freezing Drizzle",
+  "🌧️ \u2192 Light Rain",
+  "🌧️ \u2192 Rain",
+  "🌧️ \u2192 Showers",
+  "🌧️ \u2192 Heavy Rain",
+  "🌧️ \u2192 Freezing Rain",
+  "❄️ \u2192 Light Snow",
+  "❄️ \u2192 Snow",
+  "🌨️ \u2192 Snow Showers",
+  "🌨️ \u2192 Heavy Snow",
+  "🌧️❄️ \u2192 Rain & Snow",
+  "🌧️❄️ \u2192 Sleet",
+  "🧊 \u2192 Hail",
+  "⚡🌧️ \u2192 Thunderstorm",
+  "- \u2192 Unknown"
 ]
 let batteryDots = [
   "5 dots: 100% - 91%",

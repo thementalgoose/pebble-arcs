@@ -7,7 +7,7 @@
 
 static Layer *s_layer;
 static Layer *s_bottom_layer;
-static char   s_text[INDICATOR_ARC_COUNT][8];
+static char   s_text[INDICATOR_ARC_COUNT][16];
 static char   s_bottom_text[64];
 static int    s_pct[INDICATOR_ARC_COUNT];
 static GColor s_color[INDICATOR_ARC_COUNT];
